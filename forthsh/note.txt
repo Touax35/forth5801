@@ -1,0 +1,13 @@
+forthsh — note.txt relocated
+================================
+
+Content from this file has been split into maintained Markdown:
+
+  RATIONALE.md              Design goals, modes, proposal vs shipped code
+  docs/REFERENCE-VIEWPORT.md  Standalone CamelForth viewport sample (not loaded)
+
+Operator manual:     USER_GUIDE.md
+Build and KEY bytes: README.md
+Architecture:        PLAN.md
+
+Keep this stub so old links to note.txt still land in the repo.

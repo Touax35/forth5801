@@ -1,0 +1,11 @@
+*.rel
+*.lst
+*.sym
+*.ihx
+*.rst
+*.map
+*.hlr
+*.noi
+tests/out/
+__pycache__/
+*.bin

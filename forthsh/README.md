@@ -1,0 +1,231 @@
+# forthsh
+
+A Forth development UI for a **26×1 character display** and a standard
+keyboard, running on **CamelForth/Z80 v1.2** (cam80-12). It provides a
+one-line RUN shell and a block editor that views a 64-character source
+line through an 18-character window, so you can edit, save, load and test
+without a terminal.
+
+| Document | Audience |
+|----------|----------|
+| [USER_GUIDE.md](USER_GUIDE.md) | How to use RUN, editor, blocks, and keys (with diagrams) |
+| [RATIONALE.md](RATIONALE.md) | Why the UI is shaped this way; proposal vs shipped features |
+| [PLAN.md](PLAN.md) | Layout constants, modules, implementation status |
+| [docs/REFERENCE-VIEWPORT.md](docs/REFERENCE-VIEWPORT.md) | Historical CamelForth sample (not loaded) |
+| [note.txt](note.txt) | Redirect stub (content moved to the files above) |
+
+To run it on the PC-1500 in the Sail emulator: `make sail` (see
+[Running on the PC-1500](#running-on-the-pc-1500-sail-emulator)).
+
+## Loading
+
+Load the sources in this order (each file uses words from the previous ones):
+
+```
+constants catch blocks line26 vp-core vp-show vp-edit vp-nav vp-keys shell capture
+```
+
+`powershell -File tools\bundle.ps1` writes them, in that order, to a single
+`forthsh.fs`. Then start the UI:
+
+```
+FORTH-SHELL
+```
+
+The dictionary grows by about 19 KB. About 7 KB of that is buffers: the
+4 KiB RAM disk, a 1 KiB undo copy, the 1 KiB block buffer, and the line
+buffers. To save memory, shrink `RAM-BLOCKS` in `blocks.fs` once real
+storage is attached.
+
+## What camel80d must provide
+
+forthsh uses only the kernel's `EMIT`, `KEY` and `KEY?` for I/O.
+
+- **`EMIT`**: byte `0Dh` moves to column 0 of the display. Printable bytes
+  are written at the current column and advance it. Nothing wraps or
+  scrolls past column 25. `0Ah` may be ignored. Each refresh is one `0Dh`
+  followed by exactly 26 characters.
+- **`KEY`**: returns ASCII for normal keys, plus these bytes for special keys:
+
+  | Key | Byte | Key | Byte |
+  |---|---|---|---|
+  | Up | 128 | End | 133 |
+  | Down | 129 | PgUp | 134 |
+  | Left | 130 | PgDn | 135 |
+  | Right | 131 | Del | 136 |
+  | Home | 132 | Ins | 137 |
+
+  It must also deliver Enter 13, Esc 27, Backspace 8 (or rubout 127),
+  Tab 9, Ctrl-E 5 and Ctrl-S 19.
+- **`KEY?`**: returns true when a key is waiting. It is polled to blink the
+  cursor. Set `0 BLINK-RATE !` for a steady cursor; otherwise tune the
+  value (polls per blink phase) to the CPU speed.
+
+To check the keyboard mapping, run `KEY-TEST`. It shows the byte value of
+each key you press; Esc ends it.
+
+## Block storage
+
+cam80-12 has no `BLOCK`, so `blocks.fs` provides `BLOCK`, `BUFFER`,
+`UPDATE`, `SAVE-BUFFERS`, `EMPTY-BUFFERS` and `FLUSH`, with a single
+1 KiB buffer that is written back when it is dirty. `LOAD` and `THRU`
+are in `shell.fs`. Blocks are numbered from 1 to `#BLOCKS`; any other
+number gives error -35.
+
+By default, storage is a RAM disk of 4 blocks, lost at power-off. To use
+real storage, install two words, each `( a-addr u -- )`, that read or write
+the 1 KiB buffer at a-addr for block u:
+
+```
+' EE-READ 'BLK-READ !   ' EE-WRITE 'BLK-WRITE !   64 #BLOCKS !
+```
+
+To clear a block, use `1 BLOCK 1024 BL FILL UPDATE`, because the kernel has
+no `ERASE`.
+
+## RUN line
+
+Step-by-step usage: [USER_GUIDE.md — RUN line](USER_GUIDE.md#run-line--type-run-see-the-stack).
+
+```
+3    25>5 SQUARE .          typing: depth, top of stack, input tail
+0      25 ok>_              after Enter: program output, then ok
+ -13 SQUAR ?                error: code, offending word, message
+?SQUAR? near SQUARE         help
+```
+
+- Columns 0–6 are the stack: the depth (`+` if 10 or more), then the top
+  item right-justified in 6 characters (`######` if it doesn't fit).
+- Program output from `.`, `."`, `TYPE`, `EMIT`, `.S` and similar words is
+  captured and shown before `ok`. Inside a colon definition, the prompt
+  shows ` ]` instead of `ok`.
+
+| Key | Action |
+|---|---|
+| Enter | interpret the line |
+| Backspace | delete the last character |
+| Up | recall the previous line |
+| Down / Esc | clear the line (Esc on an empty line also clears the output) |
+| Tab | show the next stack item in the stack field; the prompt shows its index |
+| Ctrl-E | open the editor (at a LOAD error, or at a definition shown by HELP) |
+| H or ? | on the ERR line: help for the word that failed |
+
+Words for the RUN line:
+
+- `HELP name` shows the source line of a block definition (`: name` in any
+  block), or what the dictionary knows about a kernel word, or the nearest
+  name if the word is unknown.
+- `E` opens the editor at its last position. `n VP-EDIT` opens it at block n.
+- `n LOAD` and `a b THRU` load blocks.
+- `EXIT-SHELL` returns to the kernel prompt.
+
+## Editor
+
+```
+E*01:03 : SQUARE DUP * ;
+```
+
+- Column 0 is the mode: `E` for commands, `I` for insert, `O` for
+  overwrite.
+- Column 1 is `*` when the block has unsaved changes.
+- Columns 2–6 show block:line, or `#nnnn` while a count is being typed.
+- The window scrolls horizontally to keep the cursor visible.
+- **Command mode** uses **arrow keys** for motion and **upper-case**
+  letters for commands (hold Shift). Lower-case command letters are
+  ignored; in **I** / **O** you still type source with normal case.
+
+Full workflows and tables: [USER_GUIDE.md](USER_GUIDE.md#block-editor--one-line-many-commands).
+
+| Key | Action | Key | Action |
+|---|---|---|---|
+| ← ↓ ↑ → | left, down, up, right | **I** / **R** | insert / overwrite text (Esc ends) |
+| 0 | line start | **A** | append at the end of the line |
+| **D** | delete the character | **X** | delete to the end of the line |
+| **O** | open a new line below | **K** | kill the line into the yank buffer |
+| **Y** | yank the line | **P** | put the yank buffer below the line |
+| **U** | undo (U again redoes) | **S** or Ctrl-S | save |
+| **+** / **-** | next / previous block | digits **G** | go to line *n* |
+| digits **B** | go to block *n* | **M** / **'** | set mark / go to mark |
+| **/** | search for text | **W** | find the definition `: word` |
+| **N** | repeat the search | **H** | help for the word under the cursor |
+| **L** | save, load this block, go to RUN | **Q**, Esc, Ctrl-E | back to RUN |
+
+- Arrows, Home, End, PgUp, PgDn, Del, Ins (which toggles insert and
+  overwrite) and Ctrl-S work in every mode.
+- Moving up from line 0 or down from line 15 continues into the
+  neighbouring block.
+- Undo restores the line as it was when you started editing it, or the
+  block as it was before the last line insert or delete.
+
+If a LOAD fails, the ERR line shows the error, and Ctrl-E opens the editor
+on the failing line, with the cursor on the word that failed.
+
+## Limitations
+
+- **Kernel words compiled before forthsh still call the kernel `ABORT`.**
+  `capture.fs` makes `ABORT`, `ABORT"` and `'` throw, so errors in your
+  code stay in the shell. But a kernel-internal abort, for example inside
+  the kernel's own `INTERPRET` or `'`, returns to the kernel `QUIT` and
+  clears the data stack. Type `FORTH-SHELL` straight away to resume;
+  blocks and the editor position are kept. Until you do, output from the
+  shadowed words may still be captured instead of shown.
+- `capture.fs` shadows `EMIT TYPE CR SPACE SPACES U. . .S ." ABORT ABORT" '
+  [']`. Code compiled before it loaded keeps using the kernel versions.
+- In `HEX`, the word `E` hides the hexadecimal number E. Type `0E` instead.
+- Errors inside a definition leave it unfinished, and smudged. Redefine it.
+
+## Running on the PC-1500 (Sail emulator)
+
+`make sail` runs forthsh on the real PC-1500 ROM in the project's Sail
+emulator (`sail5801`), on CamelForth/5801 (`../cam5801`):
+
+```sh
+cd forth5801/forthsh
+make sail      # then: ON (F12), DEL, and type  CALL &0  in BASIC
+```
+
+forthsh needs about 18 KB of dictionary, more than a CE-155 module holds,
+so Sail runs with its extended RAM (`XRAM=1`, a development option, not a
+real module). That puts RAM at 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH.
+
+The build is done once and kept:
+
+1. `make -C ../cam5801 pc1500x` builds `camel58px` (kernel at 0000H,
+   `CALL &0`, source text at 8000H interpreted by `COLD`) and
+   `camel58pxb` (the same kernel on a fake ROM, for ucsim).
+2. `tools/pc1500img.py` compiles forthsh on `camel58pxb` with ucsim (about
+   1.5 minutes). The sources are loaded in the usual order, with
+   `src/pc1500.fs` right after `constants.fs`. It writes `forthsh.img`
+   (kernel + dictionary, for 0000H) and `forthsh.boot` (the line
+   `0 MORE ! FORTH-SHELL`, for 8000H). It stops if a line of the source
+   gives an error; `forthsh.log` holds the LCD of each line.
+3. Sail loads both files before the first instruction, so `CALL &0`
+   starts the RUN line at once.
+
+`make test-pc1500` runs the image on ucsim with the fake ROM, types
+`tests/pc1500.keys` and compares the LCD with `tests/pc1500.expected`.
+
+`src/pc1500.fs` adapts forthsh to the PC-1500 without changing the other
+sources:
+
+- **Keys.** The cam5801 `KEY` returns every code of the ROM key scan
+  (manual 4-4, key code chart). SHIFT (01H) and the next key arrive
+  separately: forthsh reads them as a pair. SHIFT and a key with a shifted
+  legend gives that character; SHIFT and any other control key gives 100H
+  plus its code (DEL and INS). The `K-*` constants use these codes (see
+  the table in USER_GUIDE.md).
+- **Display.** cam5801's `EMIT` takes 0Dh as a pending new line, not as
+  "column 0", so `EMIT` sends 0Dh as `0 0 AT-XY`. The "more" pause is off.
+
+## Testing on a PC
+
+`tools/camelsim.py` models the parts of CamelForth/Z80 v1.2 that forthsh
+uses: the header layout, the memory stacks, `WORD`/`FIND`/`?NUMBER`, a
+26-column display, and scripted keys. It fills RAM with garbage, so a
+variable that is used without being initialized shows up the way it would
+on hardware. `tests/test_forthsh.py` drives the shell and editor with key
+scripts and checks the display:
+
+```
+python -m unittest discover tests
+```
