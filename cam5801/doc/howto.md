@@ -156,7 +156,7 @@ make sail        # = make pc1500, then in ../../sail5801:
                  #   make run CE155=1 LOAD=0x3800,<abs path>/camel58pc.bin
 ```
 
-The emulator needs SDL3 and the ROM in `sail5801/etc/PC-1500.ROM`.
+The emulator needs SDL3 and the ROM in `lhconf/rom/pc1500/PC-1500.ROM`.
 
 1. The LCD shows `NEW0?:CHECK`. Press **ON** (F12), then **DEL** (Delete). The BASIC prompt `>` appears. The cold start does not touch the kernel at 3800H.
 2. Type `CALL &3800` and press ENTER (type `&` on the host keyboard, or SHIFT then F6 on the PC-1500 keyboard). The LCD shows the banner.
