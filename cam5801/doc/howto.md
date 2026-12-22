@@ -142,7 +142,9 @@ The PC-1500 image needs a **CE-155 8 KB RAM module**, so that RAM runs from 3800
 3. **Start it** from BASIC by typing `CALL &3800` and pressing ENTER. The LCD shows `CamelForth/5801 v1.2`.
 4. **Use it.**
    - Type a line and press ENTER. The line, its result and `ok` stay visible until you type the next line.
-   - ◀ deletes a character. The other control keys (CL, the arrows, F1–F6, ...) reach `KEY` with their own codes; at the `ok` prompt, avoid them.
+   - The line editor is the one of BASIC: ◀ and ▶ move the cursor, a key typed on a character replaces it, INS and DEL (SHIFT ▶ and SHIFT ◀) insert and delete, CL clears the line. A line can have 80 characters, and the LCD scrolls over it.
+   - ◀ or ▶ as the first key brings back the last line, to change it and run it again.
+   - ↑, ↓, OFF, F1–F6, RCL, DEF and MODE do nothing while you type a line. A program gets them from `KEY`.
    - When output fills the LCD, press any key to see more. `0 MORE !` turns the pause off.
    - Words are upper case.
 5. **Leave** with `BYE`, which returns to BASIC.
@@ -162,6 +164,8 @@ The emulator needs SDL3 and the ROM in `lhconf/rom/pc1500/PC-1500.ROM`.
 2. Type `CALL &3800` and press ENTER (type `&` on the host keyboard, or SHIFT then F6 on the PC-1500 keyboard). The LCD shows the banner.
 3. Use Forth as on the real machine. `BYE` returns to BASIC, and `CALL &3800` enters again with the dictionary as you left it.
 
+For a run without a window, use `--headless`, `--type`, `--max-cycles` and `--screen` of the emulator (see `sail5801/README.md`). Start the typed text with `\w\o\w\d\wNEW\n`, not `NEW0`: `NEW0` clears the RAM that holds the kernel. `tools/cmp_editor.py` is an example. It compares the line editor of Forth with the one of BASIC, key by key.
+
 The kernel is written into memory once, at start-up, after the emulator's memory initialisation. ALL RESET (Ctrl+F12) keeps it. To start from a fresh kernel, restart the emulator.
 
 **Before trusting a change on hardware,** test the I/O layer on ucsim:
@@ -171,7 +175,7 @@ make quick                                    # includes the pc1500 test
 tools/runforth.sh ../../ucsim5801/build/src/sims/lh5801.src/ucsim_lh5801 camel58pt.ihx myinput.txt
 ```
 
-`camel58pt` runs the PC-1500 image on a **fake ROM** (`tests/pcstub.asm`) that follows the manual's contracts. The keys come from the input file: LF is ENTER, and any other byte is the key code (08H is ◀, 18H is CL, ...). Each `[…]` line in the output is what the LCD shows when Forth waits for the next line. Every "more" pause consumes one key from the file.
+`camel58pt` runs the PC-1500 image on a **fake ROM** (`tests/pcstub.asm`) that follows the manual's contracts. The keys come from the input file: LF is ENTER, and any other byte is the key code (08H is ◀, 0CH is ▶, 18H is CL, ...). The fake ROM has a small stand-in for the BASIC line editor: characters go at the cursor, ◀ and ▶ move it, and the line does not scroll. Each `[…]` line in the output is what the LCD shows when Forth waits for the next line. Every "more" pause consumes one key from the file.
 
 To use a different RAM layout, for example a CE-161, override `KORG` and `EM` in a wrapper that includes `camel58pc.asm` (see the next section).
 
@@ -291,7 +295,7 @@ TIMEOUT=300 tools/runforth.sh ../../ucsim5801/build/src/sims/lh5801.src/ucsim_lh
 **PC-1500 I/O test.** `tests/pc1500.fth` is fed to `camel58pt.ihx`, the PC-1500 image with the fake ROM. Each `[…]` line is the LCD line when Forth waits after ENTER. `{gfx …}` and `{power off}` mark calls to `LCD-COL` and `POWER-OFF`.
 
 - Every "more" pause consumes one key from the file. Put a filler line such as `~` after output that overflows the LCD, or set `0 MORE !` first.
-- Keep each input line short. An echoed line that fills the LCD makes the next output pause.
+- An input line that the LCD cannot show in full is cleared after ENTER, and its output starts on a blank line.
 
 Refresh the golden file after reviewing the output:
 

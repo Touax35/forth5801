@@ -2,11 +2,11 @@
 
 **What it is.** A port of Brad Rodriguez's **CamelForth/80 v1.2** (an ANS Forth for the Z80 under CP/M) to the **Sharp LH5801**, the CPU of the Sharp PC-1500.
 
-- It is a direct-threaded Forth with 16-bit big-endian cells: 214 words in the simulator build, 220 in the PC-1500 build.
-- The simulator kernel is 5881 bytes and leaves about 22 KB free for your own definitions. The PC-1500 kernel is 6749 bytes and leaves 2851 bytes with a CE-155.
+- It is a direct-threaded Forth with 16-bit big-endian cells: 214 words in the simulator build, 221 in the PC-1500 build.
+- The simulator kernel is 5881 bytes and leaves about 22 KB free for your own definitions. The PC-1500 kernel is 7469 bytes and leaves 2131 bytes with a CE-155.
 - It is assembled with the project's `sdaslh5801`, using only instructions from the Sharp manual.
 - It runs on the project's `ucsim_lh5801` simulator, with console I/O through the simulator.
-- There is also a PC-1500 build (`make pc1500`): the keyboard and the 26-character LCD are driven through the system ROM (`KEY`, `EMIT`, `TYPE`, `PAGE`, `AT-XY`, `LCD-COL`, `POWER-OFF`, and `SYSCALL` for any other ROM routine), it starts with `CALL &3800` (CE-155 RAM needed), and `BYE` returns to BASIC. It is tested on ucsim against a fake ROM, and runs on the real ROM in the project's Sail PC-1500 emulator (`make sail`); not yet on real hardware.
+- There is also a PC-1500 build (`make pc1500`): the keyboard and the 26-character LCD are driven through the system ROM (`KEY`, `EMIT`, `TYPE`, `PAGE`, `AT-XY`, `LCD-COL`, `POWER-OFF`, `CARET`, and `SYSCALL` for any other ROM routine), `ACCEPT` is the line editor of BASIC (the same cursor, keys and scrolling), it starts with `CALL &3800` (CE-155 RAM needed), and `BYE` returns to BASIC. It is tested on ucsim against a fake ROM, and runs on the real ROM in the project's Sail PC-1500 emulator (`make sail`); not yet on real hardware.
 
 **Status.**
 
@@ -47,6 +47,7 @@ Words are upper case, and input lines are limited to 124 characters.
 | [Tutorial](doc/tutorial.md) | Build, start, type your first words, run a file, run the tests, try the PC-1500 build on the simulator |
 | [How-to guides](doc/howto.md) | Run scripts, use the console, run Forth on a PC-1500, call PC-1500 ROM routines from Forth, add words in Forth or assembly, change the memory map, debug in ucsim, maintain the tests |
 | [Reference](doc/reference.md) | Files, make targets, images, registers, memory maps (ucsim and PC-1500), user variables, simif, PC-1500 ROM routines, key codes, `SYSCALL`, limits, changes from v1.2, tests, performance, **glossary of every word** |
+| [PC-1500 line editor](doc/pc1500-editor.md) | See how the BASIC line editor of the ROM works and how `ACCEPT` uses it, with the ROM addresses |
 | [Explanation](doc/explanation.md) | Why S is the return stack, why the top of stack lives in memory, why cells are big-endian, flags, DO-loops, DOES>, FIND, the two v1.2 bugs fixed, batch and interactive I/O, the one-line LCD terminal, `TYPE` and `SYSCALL` on the ROM, what is still open on the PC-1500 |
 
 ## Origin and license

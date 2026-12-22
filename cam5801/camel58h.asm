@@ -519,6 +519,7 @@ UMAX:
 UMAX1:
 	.dw	DROP,EXIT
 
+	.ifndef	PC1500		; PC-1500: ACCEPT is in camel58p.asm
 ;C ACCEPT  c-addr +n -- +n'  get line from term'l
 ;   OVER + 1- OVER      -- sa ea a
 ;   BEGIN KEY           -- sa ea a c
@@ -546,6 +547,7 @@ ACC4:
 	.dw	BRANCH,ACC1
 ACC5:
 	.dw	DROP,NIP,SWOP,MINUS,EXIT
+	.endif
 
 	.ifndef	PC1500		; PC-1500: TYPE is in camel58p.asm
 ;C TYPE    c-addr +n --     type line to term'l

@@ -21,6 +21,11 @@
 ;   - KEY uses "key scan II" (E243H), which waits for
 ;     a key; codes are ASCII except the control keys,
 ;     see KEY.
+;   - ACCEPT runs the line editor of BASIC itself (the
+;     ROM main loop, with a key hook), so that typing,
+;     the cursor, LEFT/RIGHT, INS/DEL, CL and the
+;     scrolling of a long line are those of BASIC.
+;     See ACCEPT and doc/pc1500-editor.md.
 ; ROM routines may change X, Y, U: every call goes
 ; through ROMCALL, which saves IP (Y) and PSP (U).
 ; ===============================================
@@ -36,6 +41,18 @@ CURSOR	=	0x7875		; ROM cursor pointer (dots: col*6)
 KEYST	=	0x7B0E		; ROM key state: bit 0 = a key is still down
 KUPMAX	=	8		; KEY? polls without a key = key released
 LCDW	=	26		; LCD width in characters
+R_GETKEY =	0xE24A		; key scan II after its hook test
+R_EDLOOP =	0xCA80		; BASIC main loop, after PRGMDISP
+EDMODE	=	0x7880		; BASIC input mode (bit 6: a line is typed)
+EDBUF	=	0x7BB0		; BASIC input buffer, 80 bytes, 0DH at the end
+EDLEN	=	80
+DISPBUF	=	0x7A08		; the 26 characters PRGMDISP put on the LCD
+CURSP	=	0x787B		; low byte of the cursor cell in DISPBUF
+CURSF	=	0x787C		; ROM cursor: bit 0 blink on, bit 7 phase
+KHFLAG	=	0x79D4		; 55H: key scan II jumps to the hook
+KHVEC	=	0x785B		; hook address, high byte first
+SYSSTK	=	0x7800		; system stack 7800H-784FH
+BASVAR	=	0x7880		; BASIC input and run state 7880H-789FH
 
 	.macro	ROMCALL	adr
 	PSH	Y
@@ -459,6 +476,45 @@ SCU:	.dw	0
 MORE:	SJP	DOVAR
 MOREF:	.dw	1
 
+;Z CARET   -- a-addr   non-zero: KEY shows _ at the
+;Z                     column where the next key goes
+; Only while a line is typed with EMIT (the line
+; holds no program output, OUTP = 0) and there is
+; room on it.  After output the next key clears the
+; line, so KEY shows no cursor, as BASIC does.
+	HEAD	0
+	.db	5
+	.ascii	"CARET"
+CARET:	SJP	DOVAR
+CARETF:	.dw	1
+CURSH:	.db	0		; the _ is on the LCD
+
+; CURON -- draw _ at COL for KEY, if CARET asks  (SJP)
+CURON:	LDA	(CARETF)
+	ORA	(CARETF+1)
+	BZS	9$
+	LDA	(OUTP)
+	BZR	9$
+	LDA	(COL)
+	CPI	A,#LCDW
+	BCS	9$		; C=1: no room
+	SJP	SETCUR
+	LDI	A,#0x5F
+	ROMCALL	R_PUTC
+	LDI	A,#1
+	STA	(CURSH)
+9$:	RTN
+
+; CUROFF -- take the _ of CURON away  (SJP)
+CUROFF:	LDA	(CURSH)
+	BZS	9$
+	LDI	A,#0
+	STA	(CURSH)
+	SJP	SETCUR
+	LDI	A,#0x20
+	ROMCALL	R_PUTC
+9$:	RTN
+
 ;X KEY?     -- f    return true if a key is held
 ; Key scan II keeps "a key is still down" in KEYST
 ; and clears it itself; key scan I does not.  When
@@ -509,12 +565,17 @@ QUERYKEY:
 	HEAD	0
 	.db	3
 	.ascii	"KEY"
-KEY:	ROMCALL	R_KEYWAIT
+KEY:	ANI	(CURSF),#0x7E	; no ROM blink cursor
+	SJP	CURON
+	ROMCALL	R_KEYWAIT
+	PSH	A
+	SJP	CUROFF
+	POP	A
 	CPI	A,#0x0E		; ON key
 	BZR	1$
 	ANI	#(0xF00B),#0xFD	; reset PB7
 	BCH	5$
-1$:	CPI	A,#0x08		; BS: echoed by ACCEPT
+1$:	CPI	A,#0x08		; LEFT (BS): echoed by EMIT
 	BZS	4$
 	CPI	A,#0x20		; other control keys: no echo
 	BCR	5$
@@ -531,13 +592,280 @@ KEY:	ROMCALL	R_KEYWAIT
 	STA	(KEYUP)
 	NEXT
 
+;C ACCEPT  c-addr +n -- +n'  get a line from the keyboard
+; The line is typed in the BASIC line editor: ACCEPT
+; jumps into the BASIC main loop (CA80H, just after
+; it has drawn the line) with a key hook on (79D4H =
+; 55H, address at 785BH).  Key scan II then calls
+; KHOOK for each key.  KHOOK reads the key with the
+; rest of key scan II (E24AH) and gives the edit keys
+; back to the ROM, which edits the buffer 7BB0H and
+; draws it with the cursor and the scroll window.
+; On ENTER, KHOOK does not go back: it takes the
+; line from 7BB0H and returns to Forth.
+; The loop starts in the mode BASIC has after it
+; shows a result (7880H = 20H): the LCD keeps the
+; output, the first character starts a new line,
+; and LEFT or RIGHT bring back the last line.
+; At most EDLEN (80) characters, as in BASIC.
+	HEAD	0
+	.db	6
+	.ascii	"ACCEPT"
+ACCEPT:	POPX			; +n, at most EDLEN
+	LDA	XH
+	BZR	1$
+	LDA	XL
+	CPI	A,#EDLEN+1
+	BCR	2$		; C=0: +n <= EDLEN
+1$:	LDI	A,#EDLEN
+2$:	STA	(ACMAX)
+	POPX			; c-addr
+	LDA	XH
+	STA	(ACADR)
+	LDA	XL
+	STA	(ACADR+1)
+	LDA	YH		; keep IP, PSP and RSP
+	STA	(ACSAVY)
+	LDA	YL
+	STA	(ACSAVY+1)
+	LDA	UH
+	STA	(ACSAVU)
+	LDA	UL
+	STA	(ACSAVU+1)
+	LDX	S
+	LDA	XH
+	STA	(ACSAVS)
+	LDA	XL
+	STA	(ACSAVS+1)
+	LDA	(KHFLAG)	; key hook on, keep the old one
+	STA	(OLDHF)
+	LDA	(KHVEC)
+	STA	(OLDHV)
+	LDA	(KHVEC+1)
+	STA	(OLDHV+1)
+	LDI	A,#>KHOOK
+	STA	(KHVEC)
+	LDI	A,#<KHOOK
+	STA	(KHVEC+1)
+	LDI	A,#0x55
+	STA	(KHFLAG)
+	ANI	(CURSF),#0x7E	; no blink left from before
+	LDI	A,#0x20		; "a result is shown"
+	STA	(EDMODE)
+	LDI	YH,#>EDBUF	; Y = just after the 0DH at the
+	LDI	YL,#<EDBUF	;  end of the last line, as after
+3$:	LIN	Y		;  BASIC has run a line
+	CPI	A,#0x0D
+	BZR	3$
+	JMP	R_EDLOOP
+
+; KHOOK -- the key hook.  Key scan II jumps here
+;   (interrupts off, PV from bit 0 of the address,
+;   so the address is even), on the system stack.
+;   Without a hook, key scan II leaves interrupts
+;   on, so KHOOK turns them on again before GETKEY.
+;   Returns the key to the ROM, as key scan II does.
+	.even
+KHOOK:	LDA	(OLDHF)		; read the key: through the old
+	CPI	A,#0x55		;  hook if there was one
+	BZR	1$
+	SJP	KCHAIN
+	BCH	2$
+1$:	SIE			; as key scan II without a hook
+	SJP	R_GETKEY
+2$:	STA	(KHKEY)
+	TTA
+	STA	(KHFLG)
+	LDA	(KHKEY)
+	CPI	A,#0x0D
+	BZS	KENTER
+	CPI	A,#0x20		; characters
+	BCS	5$
+	LDI	XH,#>KHPASS	; control keys that the ROM gets
+	LDI	XL,#<KHPASS
+3$:	LIN	X
+	CPI	A,#0
+	BZS	KHOOK		; not in the list: drop it
+	CPA	(KHKEY)
+	BZR	3$
+	BCH	6$
+5$:	BII	(EDMODE),#0x40	; first character after a result:
+	BZR	6$		;  not BASIC's "go on with the
+	ANI	(EDMODE),#0xDF	;  result", just a new line
+6$:	LDA	(KHFLG)
+	ATT
+	LDA	(KHKEY)
+	RTN
+KHPASS:	.db	0x01,0x02,0x08,0x0C,0x0E,0x18,0x1C,0x1D,0
+				; SHIFT SML LEFT RIGHT ON CL INS DEL
+
+; KCHAIN -- call the old hook as key scan II does
+KCHAIN:	LDA	(OLDHV)
+	STA	XH
+	LDA	(OLDHV+1)
+	STA	XL
+	RPV
+	SHR			; bit 0 of the address: PV
+	BCR	1$
+	SPV
+1$:	STX	P
+
+; KENTER -- ENTER: back to Forth with the line
+KENTER:	LDA	(OLDHF)		; the old hook back
+	STA	(KHFLAG)
+	LDA	(OLDHV)
+	STA	(KHVEC)
+	LDA	(OLDHV+1)
+	STA	(KHVEC+1)
+	ANI	(CURSF),#0x7E	; no blinking cursor
+	LDA	(ACSAVS)	; Forth RSP back
+	STA	XH
+	LDA	(ACSAVS+1)
+	STA	XL
+	STX	S
+	SIE
+	LDI	A,#0		; copy the line, if one is typed
+	STA	(ACCNT)
+	BII	(EDMODE),#0x40
+	BZS	4$		; none: the LCD is left as it is
+	LDI	YH,#>EDBUF
+	LDI	YL,#<EDBUF
+	LDA	(ACADR)
+	STA	UH
+	LDA	(ACADR+1)
+	STA	UL
+1$:	LDA	(ACCNT)
+	CPA	(ACMAX)
+	BZS	2$
+	LIN	Y
+	CPI	A,#0x0D
+	BZS	2$
+	SIN	U
+	LDA	(ACCNT)
+	INC	A
+	STA	(ACCNT)
+	BCH	1$
+2$:	LDA	(CURSP)	; draw the cursor cell back with
+	SEC			;  its own character
+	SBI	A,#<DISPBUF
+	CPI	A,#LCDW
+	BCS	7$		; C=1: not on the LCD
+	STA	(COL)
+	SJP	SETCUR
+	LDA	(CURSP)
+	STA	XL
+	LDI	XH,#>DISPBUF
+	LDA	(X)
+	BZR	8$
+	LDI	A,#0x20
+8$:	SJP	R_PUTC
+7$:	LDI	XH,#>DISPBUF	; COL = the characters on the LCD
+	LDI	XL,#<DISPBUF
+	LDI	A,#0
+	STA	(COL)
+3$:	LDA	(COL)
+	CPI	A,#LCDW
+	BZS	5$
+	LIN	X
+	CPI	A,#0
+	BZS	5$
+	STA	(LASTC)
+	LDA	(COL)
+	INC	A
+	STA	(COL)
+	BCH	3$
+5$:	LDA	(COL)		; the LCD does not show all of the
+	CPA	(ACCNT)		;  line: the output starts on a
+	BZS	6$		;  blank line
+	SJP	CLRLINE
+6$:	LDI	A,#0
+	STA	(OUTP)
+	STA	(NLPEND)
+4$:	LDI	A,#0
+	STA	(ECHO)
+	LDA	(ACSAVY)	; Forth IP and PSP back
+	STA	YH
+	LDA	(ACSAVY+1)
+	STA	YL
+	LDA	(ACSAVU)
+	STA	UH
+	LDA	(ACSAVU+1)
+	STA	UL
+	LDI	XH,#0		; push the count
+	LDA	(ACCNT)
+	STA	XL
+	PUSHX
+	NEXT
+ACADR:	.dw	0
+ACMAX:	.db	0
+ACCNT:	.db	0
+ACSAVS:	.dw	0
+ACSAVY:	.dw	0
+ACSAVU:	.dw	0
+OLDHF:	.db	0
+OLDHV:	.dw	0
+KHKEY:	.db	0
+KHFLG:	.db	0
+
+; BASSAVE -- at the start: keep the BASIC state that
+;   the editor loop changes, for BYE, and start with
+;   an empty last line  (SJP)
+BASSAVE:
+	LDI	XH,#>SYSSTK
+	LDI	XL,#<SYSSTK
+	LDI	YH,#>BASSV
+	LDI	YL,#<BASSV
+	SJP	BASCOPY
+	LDI	A,#0x0D
+	STA	(EDBUF)
+	RTN
+
+; BASCOPY -- copy the three BASIC areas, from X
+;   (7800H) to Y (BASSV)  (SJP)
+BASCOPY:
+	LDI	A,#0x50		; system stack 7800H-784FH
+	SJP	BLKCPY
+	LDI	XL,#<BASVAR	; 7880H-789FH
+	LDI	A,#0x20
+	SJP	BLKCPY
+	LDI	XH,#>EDBUF	; 7BB0H-7BFFH
+	LDI	XL,#<EDBUF
+	LDI	A,#EDLEN
+;	SJP	BLKCPY, RTN
+
+; BLKCPY -- copy A bytes (1-255) from X to Y  (SJP)
+BLKCPY:	STA	UL
+1$:	TIN
+	DEC	UL
+	BZR	1$
+	RTN
+
+; BASREST -- put the BASIC state back  (SJP)
+BASREST:
+	LDI	XH,#>BASSV
+	LDI	XL,#<BASSV
+	LDI	YH,#>SYSSTK
+	LDI	YL,#<SYSSTK
+	LDI	A,#0x50
+	SJP	BLKCPY
+	LDI	YL,#<BASVAR
+	LDI	A,#0x20
+	SJP	BLKCPY
+	LDI	YH,#>EDBUF
+	LDI	YL,#<EDBUF
+	LDI	A,#EDLEN
+	BCH	BLKCPY
+BASSV:	.ds	0x50+0x20+EDLEN
+
 ;X BYE     i*x --    return to BASIC
 ; Forth is started with CALL from BASIC; RESET
-; saved that S in ENTRYS.
+; saved that S in ENTRYS, and the BASIC state
+; (BASSAVE).
 	HEAD	0
 	.db	3
 	.ascii	"BYE"
-BYE:	LDA	(ENTRYS)
+BYE:	SJP	BASREST
+	LDA	(ENTRYS)
 	STA	XH
 	LDA	(ENTRYS+1)
 	STA	XL

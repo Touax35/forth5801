@@ -157,7 +157,7 @@ simif answers `'f'` with 0 both when nothing has been typed yet and at end of fi
 
 ## The PC-1500 keyboard and display
 
-On the PC-1500, the five terminal words are rewritten in `camel58p.asm` on top of the system ROM.
+On the PC-1500, the five terminal words and `ACCEPT` are rewritten in `camel58p.asm` on top of the system ROM.
 
 - `KEY` calls the ROM's "key scan II", which already handles the keyboard matrix, debouncing and auto power-off.
 - `EMIT` calls "one character display", which draws the 5×7 font on the LCD.
@@ -167,9 +167,30 @@ Because the ROM routines use X, Y and U freely, each call saves the IP (Y) and d
 The interesting part is the **display: one line of 26 characters**. CamelForth assumes a scrolling terminal: it echoes input, prints results, then `ok`, and uses `CR` freely. On one line, a naive mapping would wipe each result as soon as the next `CR` or `ok` arrived. `camel58p.asm` uses these rules instead:
 
 - **Output never clears the line by itself.** A `CR` only records that a new line is due, and the next output character is preceded by a space. So `7 SQ .` leaves `7 SQ . 49 ok` on the LCD.
-- **Typing clears it.** `KEY` marks the key it returns as about to be echoed (except ENTER, which `ACCEPT` does not echo). When that echo arrives and the line holds program output, the line is cleared first. You therefore see your last command and its result until you start the next one.
-- **Overflow pauses.** When program output reaches column 26, Forth waits for a key (the classic "more" prompt), then continues on a fresh line. Echoed typing never pauses. `MORE` turns the pause off, for example around `WORDS`.
+- **Typing clears it.** The first character that you type after program output clears the line. You therefore see your last command and its result until you start the next one. In `ACCEPT` the ROM editor does this. For a program that echoes `KEY` with `EMIT`, `KEY` marks the key as about to be echoed, and the echo clears the line.
+- **Overflow pauses.** When program output reaches column 26, Forth waits for a key (the classic "more" prompt), then continues on a fresh line. Typing never pauses. `MORE` turns the pause off, for example around `WORDS`.
 - **Forth keeps its own column.** The ROM cursor wraps to 0 after the last column, so it cannot tell a full line from an empty one.
+
+### Why ACCEPT runs the line editor of BASIC
+
+A user of the PC-1500 knows the BASIC input line: `_` on the empty cell at the end, a blinking block on a character that the next key replaces, ◀ and ▶, INS, DEL, CL, a window that scrolls over a line of up to 80 characters, and ◀ or ▶ after ENTER to get the last line back. Forth must behave the same, and the safest way is to run the ROM code itself, not a copy of it.
+
+The ROM has no line-input routine that a program can call. The editor is a part of the BASIC main loop (CA7DH–CCC1H): it draws the line (PRGMDISP, E8CAH), waits for a key, and jumps to the handler of the key, which jumps back to the top of the loop. On ENTER, the loop runs the line as BASIC. So `ACCEPT` enters the loop and takes the keys before the loop sees them:
+
+1. `ACCEPT` saves the Forth registers and puts the address of `KHOOK` in the key hook of key scan II (79D4H = 55H, address at 785BH). The expansion module of the PC-1500 uses the same hook for its command history.
+2. It jumps into the loop at CA80H, just after the line is drawn, in the mode that BASIC has after it shows a result (7880H = 20H). So the LCD keeps the Forth output until the first key.
+3. The loop calls key scan II, which jumps to `KHOOK`. `KHOOK` reads the key with the rest of key scan II (E24AH) and gives the edit keys back to the ROM. The ROM edits the buffer 7BB0H, draws it, and blinks the cursor.
+4. On ENTER, `KHOOK` does not return to the ROM. It removes the hook, puts the Forth registers back, copies the line from 7BB0H and returns to Forth.
+
+Three details keep it the same as BASIC and safe for Forth:
+
+- After a result, BASIC goes on with the result when the first key is an operator: `PRINT 5`, then `+`, gives `5+`. That would put a BASIC number into a Forth line. So for the first character `KHOOK` clears bit 5 of 7880H, and the ROM starts a new line as it does at the `>` prompt.
+- `KHOOK` drops the keys that start BASIC actions: ↑, ↓, OFF, F1–F6, RCL, DEF and MODE.
+- The loop sets S to 784FH, where the return address of BASIC's `CALL` is. Forth's own stacks are at the top of its RAM, so they are safe. But `BYE` must find BASIC as it was, so `RESET` saves the system stack, 7880H–789FH and the buffer 7BB0H, and `BYE` puts them back.
+
+The PC-1500 editor of the ROM is described in more detail in [the PC-1500 line editor](pc1500-editor.md). `tools/cmp_editor.py` types the same keys at the BASIC prompt and in Forth, on the real ROM in Sail, and compares the LCD and the editor state of the ROM.
+
+### TYPE and SYSCALL
 
 `TYPE` is a code word on the PC-1500. Instead of one ROM call per character, it hands each run of printable characters to the ROM's "n character display" (`ED00H`), cut at the end of the line, so the same rules apply at a fraction of the calls.
 
@@ -186,7 +207,7 @@ The kernel is assembled with `.lh5801`, so only instructions from the Sharp manu
 The PC-1500 build reuses the register model, the threading and every high-level word unchanged. Only configuration and the terminal words differ:
 
 - **Memory.** `KORG` = 3800H and `EM` = 6000H fit a CE-155 module (RAM 3800H–5FFFH). Other modules only need other values.
-- **I/O.** `camel58p.asm`: keyboard and LCD through the system ROM, plus `PAGE`, `AT-XY`, `LCD-COL`, `POWER-OFF` and `SYSCALL`.
+- **I/O.** `camel58p.asm`: keyboard and LCD through the system ROM, the line editor of BASIC for `ACCEPT`, plus `PAGE`, `AT-XY`, `LCD-COL`, `POWER-OFF`, `SYSCALL` and `CARET`.
 - **Entry and exit.** BASIC starts Forth with `CALL &3800`, and `BYE` returns to it.
 - **Ports.** `PC@` and `PC!` address the ME1 bank, where the LH5810 and the other peripherals live.
 
@@ -194,6 +215,8 @@ Checked on the real system ROM, in the Sail PC-1500 emulator (`make sail`):
 
 - **Start, use and exit.** The cold start of BASIC (`NEW0?`, then DEL) leaves the kernel preloaded at 3800H intact. `CALL &3800` shows the banner, words run, `BYE` returns to BASIC, and `CALL &3800` enters again.
 - **Shifted characters.** "Key scan II" returns `:` and `;` (SHIFT then the key) directly: `: SQ DUP * ;` defines a word.
+- **Line editor.** `tools/cmp_editor.py` gives the same LCD and the same editor state as BASIC for typing, scrolling, ◀ and ▶, INS, DEL, CL, ON, SHIFT, a full line of 80 characters, and the last line after ENTER.
+- **BYE.** After `CALL &3800`, a session and `BYE`, the system RAM 7800H–7BFFH is the same as after a `CALL` of a bare `RTN`, except 7875H (the LCD column) and three bytes that BASIC writes later.
 - **CE-155 RAM.** Stores into 4800H–5FFFH land in the module.
 
 Still open:

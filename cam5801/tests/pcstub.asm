@@ -10,6 +10,17 @@
 ;     ED00H  n chars       A chars at (U), at cursor/6
 ;     EDEFH  graphic col   prints {gfx dot,pat}
 ;     E33FH  power off     prints {power off}
+;     E243H  key scan II   with its hook (79D4H = 55H:
+;                          jump to the address at 785BH)
+;     E24AH  key scan II   after the hook test (GETKEY)
+;     CA80H  BASIC loop    a stand-in for the line editor:
+;                          a character key goes at the
+;                          cursor in 7BB0H (over the old
+;                          one), LEFT and RIGHT move the
+;                          cursor, other keys do nothing;
+;                          the line is shown from column 0
+;                          (no scrolling), on the LCD and in
+;                          7A08H, the cursor cell in 787BH
 ;     D300H  (test only)   A+1 X+1 Y+1 U+1, C=1
 ;   The "LCD" is a 26-byte buffer.  Each time Forth
 ;   waits for a key after ENTER (or at start), the
@@ -217,10 +228,105 @@ SCLOB:	LDI	XH,#0xDE
 	LDI	UL,#0x00
 	RTN
 
+; key scan II with its hook
+SKEYH:	LDA	(0x79D4)
+	CPI	A,#0x55
+	BZS	1$
+	JMP	SKEYW
+1$:	LDA	(0x785B)
+	STA	XH
+	LDA	(0x785C)
+	STA	XL
+	STX	P
+
+	.org	0xD380
+; the BASIC loop: each key through key scan II.
+; SEDPTR = low byte of the cursor in 7BB0H.  A
+; character goes at the cursor (over the old one,
+; or at the end), LEFT and RIGHT move the cursor.
+SEDLP:	LDI	S,#0x784F
+1$:	SJP	R_KEYWAIT
+	STA	(SEDKEY)
+	BII	(0x7880),#0x40	; a new line?
+	BZR	2$
+	CPI	A,#0x20		;  only a character starts one
+	BCR	1$
+	LDI	A,#0x40
+	STA	(0x7880)
+	LDI	A,#0x0D
+	STA	(0x7BB0)
+	LDI	A,#<0x7BB0
+	STA	(SEDPTR)
+2$:	LDI	XH,#0x7B	; X = cursor
+	LDA	(SEDPTR)
+	STA	XL
+	LDA	(SEDKEY)
+	CPI	A,#0x08
+	BZS	10$
+	CPI	A,#0x0C
+	BZS	11$
+	CPI	A,#0x20
+	BCR	1$		; other control keys: nothing
+	LDA	XL
+	CPI	A,#<(0x7BB0+80)
+	BZS	1$		; full
+	LDA	(X)		; at the end: 0DH after it
+	CPI	A,#0x0D
+	BZR	3$
+	INC	X
+	STA	(X)
+	DEC	X
+3$:	LDA	(SEDKEY)
+	SIN	X
+	BCH	12$
+10$:	LDA	XL		; LEFT
+	CPI	A,#<0x7BB0
+	BZS	12$
+	DEC	X
+	BCH	12$
+11$:	LDA	(X)		; RIGHT
+	CPI	A,#0x0D
+	BZS	12$
+	INC	X
+12$:	LDA	XL
+	STA	(SEDPTR)
+	LDI	XL,#<0x7BB0	; show it: 7A08H and the LCD
+	LDI	YH,#0x7A
+	LDI	YL,#0x08
+	LDI	UH,#>STUBLCD
+	LDI	UL,#<STUBLCD
+4$:	LIN	X
+	CPI	A,#0x0D
+	BZR	5$
+	DEC	X		; stay on the 0DH
+	LDI	A,#0
+5$:	SIN	Y
+	CPI	A,#0
+	BZR	6$
+	LDI	A,#0x20
+6$:	SIN	U
+	LDA	YL
+	CPI	A,#0x08+26
+	BZR	4$
+	LDA	(SEDPTR)	; cursor cell
+	SEC
+	SBI	A,#<(0x7BB0-0x08)
+	CPI	A,#0x08+26
+	BCR	7$
+	LDI	A,#0x08+25
+7$:	STA	(0x787B)
+	JMP	1$
+SEDPTR:	.db	0
+SEDKEY:	.db	0
+
 	.org	0xD300
 	JMP	SCTEST
 	.org	R_KEYWAIT
+	JMP	SKEYH
+	.org	R_GETKEY
 	JMP	SKEYW
+	.org	R_EDLOOP
+	JMP	SEDLP
 	.org	R_OFF
 	JMP	SPOFF
 	.org	R_KEYSCAN

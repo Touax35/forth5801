@@ -26,7 +26,7 @@ Facts about the LH5801 port of CamelForth/80 v1.2: files, commands, the machine 
 |---|---|
 | `camel58.asm` | **Main source.** Configuration (`EM`, `KORG`, `SIF`), macros (`HEAD`, `NEXT`, `POPX`, `PUSHX`), `RESET`, `UPTR`, and all primitives. It includes the files below, and `cameltsw.asm` when `TESTMAIN` is defined |
 | `camel58i.asm` | Terminal I/O through simif: `EMIT`, `KEY?`, `KEY`, `BYE`. `KEY` depends on `INTERACTIVE` |
-| `camel58p.asm` | Terminal I/O for the PC-1500: `EMIT`, `CR`, `KEY`, `KEY?`, `BYE`, `MORE`, on the system ROM's keyboard and LCD routines. Used instead of `camel58i.asm` when `PC1500` is defined |
+| `camel58p.asm` | Terminal I/O for the PC-1500: `EMIT`, `CR`, `KEY`, `KEY?`, `ACCEPT`, `BYE`, `MORE`, `CARET`, on the system ROM's keyboard and LCD routines and its line editor. Used instead of `camel58i.asm` when `PC1500` is defined |
 | `camel58pc.asm` | Wrapper: `PC1500 = 1`, `KORG = 0x3800`, `EM = 0x6000` → PC-1500 image |
 | `camel58pt.asm` | Wrapper: the PC-1500 image plus `tests/pcstub.asm` (`PCSTUB`) → runs on ucsim |
 | `camel58px.asm` | Wrapper: PC-1500 image for a large RAM (Sail `--xram`): `KORG = 0x0000`, `EM = 0x7000`, `AUTOLOAD = 0x8000` |
@@ -76,7 +76,7 @@ Assembly-time symbols, defined before `.include "camel58.asm"`:
 | `KORG` | `0x1000` | Load address of the kernel. The dictionary follows the kernel |
 | `INTERACTIVE` | undefined | When defined, `KEY` waits for input instead of running `BYE` at end of input |
 | `TESTMAIN` | undefined | When defined, `RESET` jumps to it instead of `COLD`, and `cameltsw.asm` is included |
-| `PC1500` | undefined | When defined: `camel58p.asm` replaces `camel58i.asm`, `RESET` saves the caller's S for `BYE`, the banner is shorter, and no reset vector is emitted |
+| `PC1500` | undefined | When defined: `camel58p.asm` replaces `camel58i.asm` and the generic `ACCEPT`, `RESET` saves the caller's S and the BASIC state for `BYE`, the banner is shorter, and no reset vector is emitted |
 | `PCSTUB` | undefined | When defined: `tests/pcstub.asm` is included, and the reset vector points to its fake BASIC `CALL` |
 | `SIF` | `0x8000` | Address of the ucsim simif cell |
 | `AUTOLOAD` | undefined | When defined: `COLD` reads a cell at this address and, if it is not 0, interprets that many bytes of text after it with `EVAL-LINES` (lines end with LF, the last one too), then goes to `QUIT` |
@@ -188,6 +188,8 @@ Only five words touch the terminal: `EMIT`, `KEY`, `KEY?`, `CR` and `BYE`. `ACCE
 | ucsim (`camel58`, `camel58c`, `cameltst58`) | `camel58i.asm` | simif `'p'` → host stdout | simif `'f'`/`'r'` ← host file or terminal |
 | PC-1500 (`camel58pc`, `camel58pt`) | `camel58p.asm` | ROM routines → 26-character LCD | ROM key scan → keyboard |
 
+The PC-1500 build also has its own `ACCEPT`, which uses the line editor of the ROM and not `KEY` and `EMIT`.
+
 ## Simulator interface (simif)
 
 ucsim maps the cell with `set hw simif rom 0x8000`. To send a command, write the command byte, then write its argument or read its answer at the same address.
@@ -207,7 +209,9 @@ The input file is set with `set hw simif fin "path"`. `KEY` returns LF (0x0A) as
 
 | Routine | Entry | Used by | Contract |
 |---|---|---|---|
-| Key scan II | `E243H` | `KEY`, the "more" pause | Waits for a newly pressed key and returns its code in A. Auto power-off after 7 minutes |
+| Key scan II | `E243H` | `KEY`, the "more" pause | Waits for a newly pressed key and returns its code in A. Auto power-off after 7 minutes. If `79D4H` = 55H, it jumps to the key hook at `785BH`/`785CH` instead |
+| Key scan II after the hook test | `E24AH` | `ACCEPT` (key hook) | The same as key scan II, without the hook test |
+| BASIC main loop | `CA80H` | `ACCEPT` | The line editor of BASIC, entered just after it draws the line. It never returns: `ACCEPT` leaves it from the key hook on ENTER. See [the PC-1500 line editor](pc1500-editor.md) |
 | Key scan I | `E42CH` | `KEY?` | Returns in A the key held now, or 0. It does not update the key state of the ROM, see below |
 | One character display | `ED57H` | `EMIT` | Displays A at the cursor pointer `7875H` (dots = column × 6). The cursor is left unchanged |
 | n characters from the left | `ED3BH` | Line clear (`PAGE`, wrap) | Displays XL characters from (U) |
@@ -234,32 +238,40 @@ The input file is set with `set hw simif fin "path"`. `KEY` returns LF (0x0A) as
 
 | Key | Code | Notes |
 |---|---|---|
-| Letters, digits, space, `( ) * + - . / =` | ASCII | Echoed by `ACCEPT` |
-| ENTER | 0DH | CR, which ends `ACCEPT` |
-| ◀ | 08H | BS: `ACCEPT` deletes a character |
-| ON | 0EH | `KEY` first clears PB7 of `#F00BH` (LH5810 IF register, ME1); otherwise key scan II would keep returning 0EH |
-| SHIFT 01, SML 02, ↑ 0A, ↓ 0B, ▶ 0C, OFF 0F, F1–F6 11–16, CL 18, RCL 19, DEF 1B, MODE 1F | as listed | Returned as they are. `ACCEPT` stores them in the line like any other character, so avoid them at the `ok` prompt |
+| Letters, digits, space, `( ) * + - . / =` | ASCII | Typed into the line by `ACCEPT` |
+| ENTER | 0DH | Ends `ACCEPT` |
+| ◀ | 08H | In `ACCEPT`: cursor left. `KEY` sets the echo flag for it, so that `EMIT` of it goes one column back |
+| ▶ | 0CH | In `ACCEPT`: cursor right |
+| INS (SHIFT ▶) | 1CH | In `ACCEPT`: insert a space at the cursor |
+| DEL (SHIFT ◀) | 1DH | In `ACCEPT`: delete the character at the cursor |
+| CL | 18H | In `ACCEPT`: clear the line |
+| ON | 0EH | `KEY` first clears PB7 of `#F00BH` (LH5810 IF register, ME1); otherwise key scan II would keep returning 0EH. `ACCEPT` gives it to the ROM, as BASIC does |
+| SHIFT 01, SML 02 | as listed | `ACCEPT` gives them to the ROM |
+| ↑ 0A, ↓ 0B, OFF 0F, F1–F6 11–16, RCL 19, DEF 1B, MODE 1F | as listed | `KEY` returns them. `ACCEPT` ignores them, because in BASIC they start BASIC actions |
 
 **The LCD as a one-line terminal:**
 
 - `EMIT` keeps its own column `COL` (0–26), because the ROM cursor wraps to 0 after column 26, where it looks the same as an empty line.
 - Program output never clears the line. After `CR` (which only sets a pending flag), output continues after one space.
-- The first key you type after program output clears the line. So your input line, its result and `ok` stay on the LCD until you start typing the next line.
-- When output fills the line, Forth waits for any key if **`MORE`** is non-zero (the default), then clears the line. Use `0 MORE !` to turn the pause off. The echo of your own typing never pauses: a long input line simply starts over at column 0.
+- `ACCEPT` is the line editor of BASIC (see [the PC-1500 line editor](pc1500-editor.md)). The cursor, the keys, the 80-character limit and the scrolling of a long line are the same as in BASIC.
+- The first character you type after program output clears the line. So your input line, its result and `ok` stay on the LCD until you start typing the next line. ◀ or ▶ as the first key brings back the last line, as in BASIC.
+- After ENTER, the output goes on after the line if the LCD shows all of it. If the line is longer than the LCD, the output starts on a blank line.
+- When output fills the line, Forth waits for any key if **`MORE`** is non-zero (the default), then clears the line. Use `0 MORE !` to turn the pause off.
+- `KEY` shows `_` at the next column if **`CARET`** is non-zero (the default), but only while the line holds no program output, for example after `PAGE`. After output the next key clears the line, so `KEY` shows no cursor. BASIC shows none there either.
 - The banner is `CamelForth/5801 v1.2`, which fits in 26 characters.
 
 **Memory (CE-155).** RAM runs from 3800H to 5FFFH: the internal 4000H–47FFH plus the module. The display RAM is 7600H–77FFH and the system RAM 7800H–7BFFH; both are left alone.
 
 | Address | Use |
 |---|---|
-| `0x3800` (`KORG`) | Kernel, 6749 bytes |
-| `0x525D` | First free byte (`HERE`). 2851 bytes of dictionary |
+| `0x3800` (`KORG`) | Kernel, 7469 bytes |
+| `0x552D` | First free byte (`HERE`). 2131 bytes of dictionary |
 | `0x5D80` | TIB |
 | `0x5E00` | User area |
 | `0x5F00` | `S0` |
 | `0x5FFF` | Return stack top (`R0` = `EM` = 0x6000) |
 
-`RESET` saves the S that BASIC's `CALL` came with. `BYE` restores it and does `RTN`. The kernel occupies the start of the BASIC program area, so a BASIC program stored there is overwritten.
+`RESET` saves the S that BASIC's `CALL` came with. It also saves the BASIC state that the line editor changes: the system stack 7800H–784FH, 7880H–789FH and the input buffer 7BB0H–7BFFH (192 bytes). Then it empties the input buffer, so that the first ◀ does not bring back the `CALL` line. `BYE` puts the BASIC state back, restores S and does `RTN`. The kernel occupies the start of the BASIC program area, so a BASIC program stored there is overwritten.
 
 **Memory (Sail `--xram`, `camel58px`).** The extended RAM of the Sail emulator is a development option, not a real module: ME0 RAM at 0000H–3FFFH, 4800H–6FFFH and 8000H–BFFFH, with the internal 4000H–47FFH. The kernel is at 0000H (`CALL &0`), the dictionary follows it, and the TIB, user area and stacks are below `EM` = 7000H (TIB 6D80H, user area 6E00H). `AUTOLOAD` = 8000H: a length cell, then source text that `COLD` interprets.
 
@@ -312,7 +324,7 @@ v1.2 does not define these, and neither does the port: `\`, `.(`, `TRUE`, `FALSE
 | Test | Input | Pass condition |
 |---|---|---|
 | autoload | `camel58pxt.ihx` on `tests/autoload.fth`: `COLD` interprets the text of `tests/autoload.asm` line by line (a `\` comment ends at its line; each line sees the data stack as it was before `EVAL-LINES`) | Output = `tests/autoload.expected` |
-| pc1500 | `camel58pt.ihx` on `tests/pc1500.fth`: the PC-1500 I/O layer on a fake ROM, which prints the LCD line each time Forth waits after ENTER. Covers echo, line clearing, wrap, the "more" pause, BS, control-key codes from `KEY` (CL, ↓, RCL), `KEY?`, `MORE`, and `BYE` back to the fake BASIC | Output = `tests/pc1500.expected` |
+| pc1500 | `camel58pt.ihx` on `tests/pc1500.fth`: the PC-1500 I/O layer on a fake ROM, which prints the LCD line each time Forth waits after ENTER. Covers `ACCEPT` through the key hook (on a stand-in for the BASIC loop: characters, ◀ and ▶, no scrolling), line clearing, the "more" pause, control-key codes from `KEY` (CL, ↓, RCL), `KEY?`, `MORE`, `CARET`, and `BYE` back to the fake BASIC | Output = `tests/pc1500.expected` |
 | smoke | `cameltst58.ihx`. A hand-written thread, no text interpreter: nesting, `lit`, stack ops, arithmetic, UM*, UM/MOD, compares, DO/LOOP, memory dump | Output = `tests/smoke.expected` |
 | sanity | `tests/sanity.fth`: about 40 lines covering primitives, control flow (including two WHILEs), defining words, DOES>, strings, overlapping CMOVE/CMOVE>/MOVE, FILL, `ABORT"`, an undefined word | Output = `tests/sanity.expected` |
 | arith | `prelude` + `arith.fth`: about 1000 seeded random checks against Python. Covers UM*, UM/MOD, M*, SM/REM, FM/MOD, `*/MOD`, `/`, MOD, `+ - *`, LSHIFT, RSHIFT, `2/`, NEGATE, `< U< =` | `ARITH DONE, FAILURES: 0` |
@@ -582,7 +594,7 @@ All 214 words, in dictionary order within each file. The table is generated from
 
 ### PC-1500 build only — `camel58p.asm`
 
-In the PC-1500 build these words replace `EMIT`, `KEY?`, `KEY` and `BYE` from `camel58i.asm`, and `CR` and `TYPE` from `camel58h.asm`. That build has 220 words.
+In the PC-1500 build these words replace `EMIT`, `KEY?`, `KEY` and `BYE` from `camel58i.asm`, and `CR`, `TYPE` and `ACCEPT` from `camel58h.asm`. That build has 221 words.
 
 | Word | Set | Stack effect | Description |
 |---|---|---|---|
@@ -590,8 +602,10 @@ In the PC-1500 build these words replace `EMIT`, `KEY?`, `KEY` and `BYE` from `c
 | `CR` | C | `--` | Start a new line (pending; see above) |
 | `MORE` | Z | `-- a-addr` | Variable: non-zero → pause when output fills the LCD line |
 | `KEY?` | X | `-- f` | True if a key is held now (ROM key scan I). After 8 polls without a key, tells key scan II that the last key is up |
-| `KEY` | C | `-- c` | Wait for a key (ROM key scan II), mapped to ASCII |
-| `BYE` | X | `i*x --` | Return to BASIC |
+| `KEY` | C | `-- c` | Wait for a key (ROM key scan II), mapped to ASCII. Shows `_` at the next column, see `CARET` |
+| `ACCEPT` | C | `c-addr +n -- +n'` | Get a line with the BASIC line editor (ROM main loop and a key hook), at most 80 characters |
+| `CARET` | Z | `-- a-addr` | Variable: non-zero → `KEY` shows `_` where the next key goes, while the line holds no output |
+| `BYE` | X | `i*x --` | Put the BASIC state back and return to BASIC |
 | `TYPE` | C | `c-addr u --` | Type a string (ROM `ED00H` per printable run) |
 | `PAGE` | X | `--` | Clear the LCD line |
 | `AT-XY` | X | `x y --` | Move to column x (0–26). y is ignored: one line |
