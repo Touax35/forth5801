@@ -30,4 +30,9 @@ Y
 -5 .
 
 -1 . DEPTH .
+10 0 DO I . LOOP
+.
+1 2 DROP DROP DROP
+DEPTH .
+: T2 IF 7 . THEN ; 1 T2
 BYE

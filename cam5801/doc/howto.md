@@ -143,6 +143,7 @@ The PC-1500 image needs a **CE-155 8 KB RAM module**, so that RAM runs from 3800
 4. **Use it.**
    - Type a line and press ENTER. ENTER clears the LCD, then the output of the line shows, as the result of a statement in the RUN mode of BASIC. There is no `ok`. For example, `1 2 + .` gives `3`. A line without output, such as `: SQ DUP * ;`, shows the `>` prompt.
    - After a result, a space as the first key puts the result in the line, then the space, with the cursor at the end. Any other first key starts a new line. `5 4 . .` shows `4 5`. Then type a space, `+ .` and press ENTER: the line is `4 5 + .`, and the LCD shows `9`.
+   - Errors. An unknown word shows the word and `?`, for example `FOO?`. `ERR-COMP` means that a word that only works in a definition (`IF`, `DO`, `LOOP`, `;` and the other control words) was used outside one. Put it in a colon definition: `: T 10 0 DO I . LOOP ; T`. `ERR-EMTY` means that a word took more from the stack than it held, for example `.` on an empty stack. Forth checks the stack after each word. `.` and `U.` check before they print. After an error the stack is empty.
    - The line editor is the one of BASIC: ◀ and ▶ move the cursor, a key typed on a character replaces it, INS and DEL (SHIFT ▶ and SHIFT ◀) insert and delete, CL clears the line. A line can have 80 characters, and the LCD scrolls over it.
    - ◀ or ▶ as the first key brings back the last line, to change it and run it again.
    - ↑, ↓, OFF, F1–F6, RCL, DEF and MODE do nothing while you type a line. A program gets them from `KEY`.

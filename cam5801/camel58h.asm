@@ -589,7 +589,7 @@ XSQUOTE:
 	.ascii	/S"/
 SQUOTE:
 	SJP	DOCOLON
-	.dw	LIT,XSQUOTE,COMMAXT
+	.dw	QCOMP,LIT,XSQUOTE,COMMAXT
 	.dw	LIT,0x22,WORD,CFETCH,ONEPLUS
 	.dw	ALIGNED,ALLOT,EXIT
 
@@ -600,7 +600,7 @@ SQUOTE:
 	.ascii	/."/
 DOTQUOTE:
 	SJP	DOCOLON
-	.dw	SQUOTE
+	.dw	QCOMP,SQUOTE
 	.dw	LIT,TYPE,COMMAXT
 	.dw	EXIT
 
@@ -708,7 +708,7 @@ SIGN1:
 	.ascii	"U."
 UDOT:
 	SJP	DOCOLON
-	.dw	LESSNUM,LIT,0,NUMS,NUMGREATER,TYPE
+	.dw	QEMPTY,LESSNUM,LIT,0,NUMS,NUMGREATER,TYPE
 	.dw	SPACE,EXIT
 
 ;C .     n --           display n signed
@@ -718,7 +718,7 @@ UDOT:
 	.ascii	"."
 DOT:
 	SJP	DOCOLON
-	.dw	LESSNUM,DUP,ABS,LIT,0,NUMS
+	.dw	QEMPTY,LESSNUM,DUP,ABS,LIT,0,NUMS
 	.dw	ROT,SIGN,NUMGREATER,TYPE,SPACE,EXIT
 
 ;C DECIMAL  --      set number base to decimal
@@ -1073,6 +1073,47 @@ QNUM2:
 QNUM3:
 	.dw	EXIT
 
+;Z ?COMP   --      error ERR-COMP if not compiling
+;   STATE @ 0= ABORT" ERR-COMP" ;
+; At the start of each word that only works in a
+; definition (IF, DO, LOOP, ; ...), so that it is
+; not run outside one.
+	HEAD	0
+	.db	5
+	.ascii	"?COMP"
+QCOMP:
+	SJP	DOCOLON
+	.dw	STATE,FETCH,ZEROEQUAL,XSQUOTE
+	.db	8
+	.ascii	"ERR-COMP"
+	.dw	QABORT,EXIT
+
+;Z ?STACK  --      error ERR-EMTY if the stack
+;Z                 went below empty
+;   DEPTH 0< ABORT" ERR-EMTY" ;
+; INTERPRET runs it after each word.  The HOLD area
+; is just past the empty end of the parameter stack,
+; so a word that took too much only wrote there.
+	HEAD	0
+	.db	6
+	.ascii	"?STACK"
+QSTACK:
+	SJP	DOCOLON
+	.dw	DEPTH,ZEROLESS
+QSTK1:	.dw	XSQUOTE
+	.db	8
+	.ascii	"ERR-EMTY"
+	.dw	QABORT,EXIT
+
+;Z ?EMPTY  --      error ERR-EMTY if the stack
+;Z                 is empty
+;   DEPTH 0= ABORT" ERR-EMTY" ;
+; For words that print the top of the stack (. U.):
+; check before, so that no garbage number shows.
+QEMPTY:
+	SJP	DOCOLON
+	.dw	DEPTH,ZEROEQUAL,BRANCH,QSTK1
+
 ;Z INTERPRET    i*x c-addr u -- j*x
 ;Z                      interpret given buffer
 ; This is a common factor of EVALUATE and QUIT.
@@ -1114,7 +1155,7 @@ INTER5:
 	.dw	COUNT,TYPE,LIT,0x3F,EMIT,CR,ABORT
 INTER6:
 INTER8:
-	.dw	BRANCH,INTER1
+	.dw	QSTACK,BRANCH,INTER1
 INTER9:
 	.dw	DROP,EXIT
 
@@ -1190,7 +1231,7 @@ QABO1:
 	.ascii	/ABORT"/
 ABORTQUOTE:
 	SJP	DOCOLON
-	.dw	SQUOTE
+	.dw	QCOMP,SQUOTE
 	.dw	LIT,QABORT,COMMAXT
 	.dw	EXIT
 
@@ -1223,7 +1264,7 @@ CHAR:
 	.ascii	"[CHAR]"
 BRACCHAR:
 	SJP	DOCOLON
-	.dw	CHAR
+	.dw	QCOMP,CHAR
 	.dw	LIT,LIT,COMMAXT
 	.dw	COMMA,EXIT
 
@@ -1273,7 +1314,7 @@ XDOES:
 	.ascii	"DOES>"
 DOES:
 	SJP	DOCOLON
-	.dw	LIT,XDOES,COMMAXT
+	.dw	QCOMP,LIT,XDOES,COMMAXT
 	.dw	LIT,DODOES,COMMACF,EXIT
 
 ;C RECURSE  --      recurse current definition
@@ -1283,7 +1324,7 @@ DOES:
 	.ascii	"RECURSE"
 RECURSE:
 	SJP	DOCOLON
-	.dw	LATEST,FETCH,NFATOCFA,COMMAXT,EXIT
+	.dw	QCOMP,LATEST,FETCH,NFATOCFA,COMMAXT,EXIT
 
 ;C [        --      enter interpretive state
 ;   0 STATE ! ; IMMEDIATE
@@ -1351,7 +1392,7 @@ COLON:
 	.ascii	";"
 SEMICOLON:
 	SJP	DOCOLON
-	.dw	REVEAL,CEXIT
+	.dw	QCOMP,REVEAL,CEXIT
 	.dw	LEFTBRACKET,EXIT
 
 ;C [']  --         find word & compile as literal
@@ -1367,7 +1408,7 @@ SEMICOLON:
 	.db	3,0x5B,0x27,0x5D	; tick character
 BRACTICK:
 	SJP	DOCOLON
-	.dw	TICK	; get xt of 'xxx'
+	.dw	QCOMP,TICK	; get xt of 'xxx'
 	.dw	LIT,LIT,COMMAXT	; append LIT action
 	.dw	COMMA,EXIT	; append xt literal
 
@@ -1385,7 +1426,7 @@ BRACTICK:
 	.ascii	"POSTPONE"
 POSTPONE:
 	SJP	DOCOLON
-	.dw	BL,WORD,FIND,DUP,ZEROEQUAL,XSQUOTE
+	.dw	QCOMP,BL,WORD,FIND,DUP,ZEROEQUAL,XSQUOTE
 	.db	1
 	.ascii	"?"
 	.dw	QABORT,ZEROLESS,QBRANCH,POST1
@@ -1417,7 +1458,7 @@ POST2:
 	.ascii	"IF"
 IF:
 	SJP	DOCOLON
-	.dw	LIT,QBRANCH,COMMABRANCH
+	.dw	QCOMP,LIT,QBRANCH,COMMABRANCH
 	.dw	HERE,DUP,COMMADEST,EXIT
 
 ;C THEN     adrs --        resolve forward branch
@@ -1427,7 +1468,7 @@ IF:
 	.ascii	"THEN"
 THEN:
 	SJP	DOCOLON
-	.dw	HERE,SWOP,STOREDEST,EXIT
+	.dw	QCOMP,HERE,SWOP,STOREDEST,EXIT
 
 ;C ELSE     adrs1 -- adrs2    branch for IF..ELSE
 ;   ['] branch ,BRANCH  HERE DUP ,DEST
@@ -1437,7 +1478,7 @@ THEN:
 	.ascii	"ELSE"
 ELSE:
 	SJP	DOCOLON
-	.dw	LIT,BRANCH,COMMABRANCH
+	.dw	QCOMP,LIT,BRANCH,COMMABRANCH
 	.dw	HERE,DUP,COMMADEST
 	.dw	SWOP,THEN,EXIT
 
@@ -1447,7 +1488,8 @@ ELSE:
 	.db	5
 	.ascii	"BEGIN"
 BEGIN:
-	JMP	HERE
+	SJP	DOCOLON
+	.dw	QCOMP,HERE,EXIT
 
 ;C UNTIL    adrs --   conditional backward branch
 ;   ['] qbranch ,BRANCH  ,DEST ; IMMEDIATE
@@ -1457,7 +1499,7 @@ BEGIN:
 	.ascii	"UNTIL"
 UNTIL:
 	SJP	DOCOLON
-	.dw	LIT,QBRANCH,COMMABRANCH
+	.dw	QCOMP,LIT,QBRANCH,COMMABRANCH
 	.dw	COMMADEST,EXIT
 
 ;X AGAIN    adrs --      uncond'l backward branch
@@ -1468,7 +1510,7 @@ UNTIL:
 	.ascii	"AGAIN"
 AGAIN:
 	SJP	DOCOLON
-	.dw	LIT,BRANCH,COMMABRANCH
+	.dw	QCOMP,LIT,BRANCH,COMMABRANCH
 	.dw	COMMADEST,EXIT
 
 ;C WHILE    -- adrs         branch for WHILE loop
@@ -1481,7 +1523,7 @@ AGAIN:
 	.ascii	"WHILE"
 WHILE:
 	SJP	DOCOLON
-	.dw	IF,SWOP,EXIT
+	.dw	QCOMP,IF,SWOP,EXIT
 
 ;C REPEAT   adrs1 adrs2 --     resolve WHILE loop
 ;   POSTPONE AGAIN POSTPONE THEN ; IMMEDIATE
@@ -1491,7 +1533,7 @@ WHILE:
 	.ascii	"REPEAT"
 REPEAT:
 	SJP	DOCOLON
-	.dw	AGAIN,THEN,EXIT
+	.dw	QCOMP,AGAIN,THEN,EXIT
 
 ;Z >L   x --   L: -- x        move to leave stack
 ;   CELL LP +!  LP @ ! ;      (L stack grows up)
@@ -1520,7 +1562,7 @@ LFROM:
 	.ascii	"DO"
 DO:
 	SJP	DOCOLON
-	.dw	LIT,XDO,COMMAXT,HERE
+	.dw	QCOMP,LIT,XDO,COMMAXT,HERE
 	.dw	LIT,0,TOL,EXIT
 
 ;Z ENDLOOP   adrs xt --   L: 0 a1 a2 .. aN --
@@ -1547,7 +1589,7 @@ LOOP2:
 	.ascii	"LOOP"
 LOOP:
 	SJP	DOCOLON
-	.dw	LIT,XLOOP,ENDLOOP,EXIT
+	.dw	QCOMP,LIT,XLOOP,ENDLOOP,EXIT
 
 ;C +LOOP   adrs --   L: 0 a1 a2 .. aN --
 ;   ['] xplusloop ENDLOOP ;  IMMEDIATE
@@ -1556,7 +1598,7 @@ LOOP:
 	.ascii	"+LOOP"
 PLUSLOOP:
 	SJP	DOCOLON
-	.dw	LIT,XPLUSLOOP,ENDLOOP,EXIT
+	.dw	QCOMP,LIT,XPLUSLOOP,ENDLOOP,EXIT
 
 ;C LEAVE    --    L: -- adrs
 ;   ['] UNLOOP ,XT
@@ -1567,7 +1609,7 @@ PLUSLOOP:
 	.ascii	"LEAVE"
 LEAVE:
 	SJP	DOCOLON
-	.dw	LIT,UNLOOP,COMMAXT
+	.dw	QCOMP,LIT,UNLOOP,COMMAXT
 	.dw	LIT,BRANCH,COMMABRANCH
 	.dw	HERE,DUP,COMMADEST,TOL,EXIT
 
