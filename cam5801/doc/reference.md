@@ -208,13 +208,15 @@ The input file is set with `set hw simif fin "path"`. `KEY` returns LF (0x0A) as
 | Routine | Entry | Used by | Contract |
 |---|---|---|---|
 | Key scan II | `E243H` | `KEY`, the "more" pause | Waits for a newly pressed key and returns its code in A. Auto power-off after 7 minutes |
-| Key scan I | `E42CH` | `KEY?` | Returns in A the key held now, or 0 |
+| Key scan I | `E42CH` | `KEY?` | Returns in A the key held now, or 0. It does not update the key state of the ROM, see below |
 | One character display | `ED57H` | `EMIT` | Displays A at the cursor pointer `7875H` (dots = column × 6). The cursor is left unchanged |
 | n characters from the left | `ED3BH` | Line clear (`PAGE`, wrap) | Displays XL characters from (U) |
 | n characters at cursor | `ED00H` | `TYPE` | Displays A characters (1–1AH) from (U) at the cursor `7875H` |
 | Graphic display | `EDEFH` | `LCD-COL` | Displays the dot pattern in A as one column at the cursor (dots 0–155). The cursor is unchanged. X, U and A are destroyed |
 | Auto power-off | `E33FH` | `POWER-OFF` | Powers off. After ON and a key, the routine returns |
 | Any routine | — | `SYSCALL` | See below |
+
+**Key release.** Key scan II keeps "a key is still down" in bit 0 of `7B0EH`. Key scan I does not clear that bit when the key goes up. A program that polls `KEY?` between two keys would leave the bit set, and key scan II would then drop the next key. So `KEY?` clears the bit after 8 polls in a row without a key. A program that does neither `KEY?` nor `KEY` while the key goes up can still lose the next key.
 
 **Register saving.** Every call goes through the `ROMCALL` macro (`PSH Y / PSH U / SJP / POP U / POP Y`), because the ROM changes X, Y and U. For example, `E243H` loads UH.
 
@@ -587,7 +589,7 @@ In the PC-1500 build these words replace `EMIT`, `KEY?`, `KEY` and `BYE` from `c
 | `EMIT` | C | `c --` | Output a character to the LCD (one-line terminal rules above) |
 | `CR` | C | `--` | Start a new line (pending; see above) |
 | `MORE` | Z | `-- a-addr` | Variable: non-zero → pause when output fills the LCD line |
-| `KEY?` | X | `-- f` | True if a key is held now (ROM key scan I) |
+| `KEY?` | X | `-- f` | True if a key is held now (ROM key scan I). After 8 polls without a key, tells key scan II that the last key is up |
 | `KEY` | C | `-- c` | Wait for a key (ROM key scan II), mapped to ASCII |
 | `BYE` | X | `i*x --` | Return to BASIC |
 | `TYPE` | C | `c-addr u --` | Type a string (ROM `ED00H` per printable run) |

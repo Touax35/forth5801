@@ -33,6 +33,8 @@ R_PUTN	=	0xED00		; A chars at U, at the cursor
 R_GCOL	=	0xEDEF		; graphic display: A = dot column
 R_OFF	=	0xE33F		; auto power-off
 CURSOR	=	0x7875		; ROM cursor pointer (dots: col*6)
+KEYST	=	0x7B0E		; ROM key state: bit 0 = a key is still down
+KUPMAX	=	8		; KEY? polls without a key = key released
 LCDW	=	26		; LCD width in characters
 
 	.macro	ROMCALL	adr
@@ -48,6 +50,7 @@ LASTC:	.db	0		; last character displayed
 OUTP:	.db	1		; the line holds program output
 NLPEND:	.db	0		; a CR is pending
 ECHO:	.db	0		; next EMIT echoes a key
+KEYUP:	.db	0		; KEY? polls without a key, in a row
 BLANKS:	.ascii	"                          "	; LCDW spaces
 
 ; CLRLINE -- blank the LCD line, COL = 0  (SJP)
@@ -457,6 +460,13 @@ MORE:	SJP	DOVAR
 MOREF:	.dw	1
 
 ;X KEY?     -- f    return true if a key is held
+; Key scan II keeps "a key is still down" in KEYST
+; and clears it itself; key scan I does not.  When
+; a key goes up while a program polls KEY?, the bit
+; stays set, and key scan II then takes the next key
+; for the old one and drops it.  So KEY? clears the
+; bit after KUPMAX polls in a row without a key (a
+; count, so that contact bounce is not a release).
 	HEAD	0
 	.db	4
 	.ascii	"KEY?"
@@ -465,8 +475,19 @@ QUERYKEY:
 	DEC	U
 	DEC	U
 	CPI	A,#0
-	BZS	1$
+	BZS	2$
+	LDI	A,#0		; a key is held
+	STA	(KEYUP)
 	LDI	A,#0xFF
+	BCH	1$
+2$:	LDA	(KEYUP)
+	INC	A
+	CPI	A,#KUPMAX
+	BCR	3$		; C=0: not yet
+	ANI	(KEYST),#0xFE	; the last key is up
+	LDI	A,#0
+3$:	STA	(KEYUP)
+	LDI	A,#0
 1$:	STA	(U)
 	INC	U
 	STA	(U)
@@ -507,6 +528,7 @@ KEY:	ROMCALL	R_KEYWAIT
 	SDE	U
 	LDI	A,#0
 	STA	(U)
+	STA	(KEYUP)
 	NEXT
 
 ;X BYE     i*x --    return to BASIC
