@@ -166,8 +166,9 @@ Because the ROM routines use X, Y and U freely, each call saves the IP (Y) and d
 
 The interesting part is the **display: one line of 26 characters**. CamelForth assumes a scrolling terminal: it echoes input, prints results, then `ok`, and uses `CR` freely. On one line, a naive mapping would wipe each result as soon as the next `CR` or `ok` arrived. `camel58p.asm` uses these rules instead:
 
-- **Output never clears the line by itself.** A `CR` only records that a new line is due, and the next output character is preceded by a space. So `7 SQ .` leaves `49 ok` on the LCD.
-- **ENTER clears it.** When you press ENTER at the end of an input line, `ACCEPT` clears the LCD. So the output of the line starts at column 0, and `QUIT` prints no space after `ACCEPT`. `: SQ DUP * ;` leaves `ok`, and `1 2 + .` leaves `3 ok`.
+- **Output never clears the line by itself.** A `CR` only records that a new line is due, and the next output character is preceded by a space. So `7 SQ . 8 .` leaves `49 8` on the LCD.
+- **ENTER clears it.** When you press ENTER at the end of an input line, `ACCEPT` clears the LCD. So the output of the line starts at column 0, and `QUIT` prints no space after `ACCEPT`.
+- **No `ok`: the RUN mode of BASIC.** `QUIT` prints no `ok`. The output of a line stays on the LCD as the result of a BASIC statement does: `1 2 + .` leaves `3`. A line without output, such as `: SQ DUP * ;`, shows the `>` prompt of BASIC.
 - **Typing clears it.** The first character that you type after program output clears the line. You therefore see the result of your last command until you start the next one. In `ACCEPT` the ROM editor does this. For a program that echoes `KEY` with `EMIT`, `KEY` marks the key as about to be echoed, and the echo clears the line.
 - **Overflow pauses.** When program output reaches column 26, Forth waits for a key (the classic "more" prompt), then continues on a fresh line. Typing never pauses. `MORE` turns the pause off, for example around `WORDS`.
 - **Forth keeps its own column.** The ROM cursor wraps to 0 after the last column, so it cannot tell a full line from an empty one.
@@ -179,13 +180,13 @@ A user of the PC-1500 knows the BASIC input line: `_` on the empty cell at the e
 The ROM has no line-input routine that a program can call. The editor is a part of the BASIC main loop (CA7DH–CCC1H): it draws the line (PRGMDISP, E8CAH), waits for a key, and jumps to the handler of the key, which jumps back to the top of the loop. On ENTER, the loop runs the line as BASIC. So `ACCEPT` enters the loop and takes the keys before the loop sees them:
 
 1. `ACCEPT` saves the Forth registers and puts the address of `KHOOK` in the key hook of key scan II (79D4H = 55H, address at 785BH). The expansion module of the PC-1500 uses the same hook for its command history.
-2. It jumps into the loop at CA80H, just after the line is drawn, in the mode that BASIC has after it shows a result (7880H = 20H). So the LCD keeps the Forth output until the first key.
+2. After output, it jumps into the loop at CA80H, just after the line is drawn, in the mode that BASIC has after it shows a result (7880H = 20H). So the LCD keeps the Forth output until the first key. After a line without output, it sets the line to `>` and the mode to 00H, as BASIC does after a statement such as `CLEAR`, and jumps to CA7DH, where the loop draws the line.
 3. The loop calls key scan II, which jumps to `KHOOK`. `KHOOK` reads the key with the rest of key scan II (E24AH) and gives the edit keys back to the ROM. The ROM edits the buffer 7BB0H, draws it, and blinks the cursor.
 4. On ENTER, `KHOOK` does not return to the ROM. It removes the hook, puts the Forth registers back, copies the line from 7BB0H, clears the LCD and returns to Forth.
 
 Three details keep it the same as BASIC and safe for Forth:
 
-- After a result, BASIC goes on with the result when the first key is an operator: `PRINT 5`, then `+`, gives `5+`. That would put a BASIC number into a Forth line. So for the first character `KHOOK` clears bit 5 of 7880H, and the ROM starts a new line as it does at the `>` prompt.
+- After a result, BASIC goes on with the result when the first key is an operator (`+ - * / ^ = < >`): `PRINT 5`, then `+`, gives `5+`. The ROM takes the result from its own number register, so it would put a BASIC number into a Forth line. So for the first character `KHOOK` clears bit 5 of 7880H, and every key starts a new line, an operator too. Only a space is different, because Forth words are separated by spaces. A space as the first key puts the Forth result in the line: the text of the LCD line, without the spaces at its start and end, then the space, with the cursor after it. `5 4 . .` shows `4 5`. Then a space gives the line `4 5 `, and `+ .` and ENTER show `9`. To keep the text, `EMIT` and `TYPE` write each character that they show into `OUTBUF` too.
 - `KHOOK` drops the keys that start BASIC actions: ↑, ↓, OFF, F1–F6, RCL, DEF and MODE.
 - The loop sets S to 784FH, where the return address of BASIC's `CALL` is. Forth's own stacks are at the top of its RAM, so they are safe. But `BYE` must find BASIC as it was, so `RESET` saves the system stack, 7880H–789FH and the buffer 7BB0H, and `BYE` puts them back.
 

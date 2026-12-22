@@ -13,6 +13,7 @@
 ;     E243H  key scan II   with its hook (79D4H = 55H:
 ;                          jump to the address at 785BH)
 ;     E24AH  key scan II   after the hook test (GETKEY)
+;     CA7DH  BASIC loop    the same, after it shows the line
 ;     CA80H  BASIC loop    a stand-in for the line editor:
 ;                          a character key goes at the
 ;                          cursor in 7BB0H (over the old
@@ -20,7 +21,9 @@
 ;                          cursor, other keys do nothing;
 ;                          the line is shown from column 0
 ;                          (no scrolling), on the LCD and in
-;                          7A08H, the cursor cell in 787BH
+;                          7A08H, the cursor cell in 787BH.
+;                          The cursor is Y, as in the ROM
+;                          (key scan II keeps Y)
 ;     D300H  (test only)   A+1 X+1 Y+1 U+1, C=1
 ;   The "LCD" is a 26-byte buffer.  Each time Forth
 ;   waits for a key after ENTER (or at start), the
@@ -95,7 +98,11 @@ SKEYW:	LDA	(STUBLAST)
 	BZR	4$
 	LDI	A,#0x0D
 4$:	STA	(STUBLAST)
-	BCH	SCLOB
+	LDI	XH,#0xDE	; X and U lost, Y kept
+	LDI	XL,#0xAD
+	LDI	UH,#0xF8
+	LDI	UL,#0x00
+	RTN
 
 ; key scan I
 SKEYS:	LDI	A,#'f
@@ -245,8 +252,18 @@ SKEYH:	LDA	(0x79D4)
 ; character goes at the cursor (over the old one,
 ; or at the end), LEFT and RIGHT move the cursor.
 SEDLP:	LDI	S,#0x784F
+	LDA	(SEDSHW)	; from CA7DH: show the line first
+	BZS	1$
+	LDI	A,#0
+	STA	(SEDSHW)
+	LDI	XH,#0x7B	; X = the cursor, as at 12$
+	LDA	YL
+	STA	XL
+	BCH	12$
 1$:	SJP	R_KEYWAIT
 	STA	(SEDKEY)
+	LDA	YL		; the cursor, as the hook left it
+	STA	(SEDPTR)
 	BII	(0x7880),#0x40	; a new line?
 	BZR	2$
 	CPI	A,#0x20		;  only a character starts one
@@ -315,9 +332,16 @@ SEDLP:	LDI	S,#0x784F
 	BCR	7$
 	LDI	A,#0x08+25
 7$:	STA	(0x787B)
+	LDI	YH,#0x7B	; Y = the cursor
+	LDA	(SEDPTR)
+	STA	YL
 	JMP	1$
 SEDPTR:	.db	0
 SEDKEY:	.db	0
+SEDSHW:	.db	0
+SEDDSP:	LDI	A,#1		; CA7DH
+	STA	(SEDSHW)
+	JMP	SEDLP
 
 	.org	0xD300
 	JMP	SCTEST
@@ -325,6 +349,8 @@ SEDKEY:	.db	0
 	JMP	SKEYH
 	.org	R_GETKEY
 	JMP	SKEYW
+	.org	R_EDDISP
+	JMP	SEDDSP
 	.org	R_EDLOOP
 	JMP	SEDLP
 	.org	R_OFF

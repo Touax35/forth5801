@@ -1148,9 +1148,10 @@ QUIT:
 	.dw	R0,RPSTORE,LIT,0,STATE,STORE
 QUIT1:
 	.dw	TIB,DUP,TIBSIZE,ACCEPT
-	.ifndef	PC1500		; PC-1500: ACCEPT clears the LCD
+	.ifdef	PC1500		; PC-1500: as the RUN mode of BASIC,
+	.dw	INTERPRET	;  no "ok": ACCEPT shows the output
+	.else			;  as a result, or the > prompt
 	.dw	SPACE
-	.endif
 	.dw	INTERPRET
 	.dw	STATE,FETCH,ZEROEQUAL,QBRANCH,QUIT2
 	.dw	CR,XSQUOTE
@@ -1158,6 +1159,7 @@ QUIT1:
 	.ascii	"ok "
 	.dw	TYPE
 QUIT2:
+	.endif
 	.dw	BRANCH,QUIT1
 
 ;C ABORT    i*x --   R: j*x --   clear stk & QUIT

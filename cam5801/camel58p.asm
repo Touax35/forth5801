@@ -13,9 +13,14 @@
 ;     itself: after CR it goes on after a space.
 ;     The first key you type after program output
 ;     clears the line.  ENTER at the end of an input
-;     line clears the line too.  So the result of a
-;     line and "ok" stay visible until you start
-;     typing the next line.
+;     line clears the line too.
+;   - As in the RUN mode of BASIC, there is no "ok":
+;     the output of a line stays visible as a result
+;     until you start typing the next line, and a
+;     line without output shows the > prompt.  A
+;     space as the first key after a result puts
+;     the result in the line first (see OPCOPY).
+;     OUTBUF keeps the text of the LCD line for it.
 ;   - When the line is full, output that is NOT the
 ;     echo of a key waits for a key first if MORE is
 ;     non-zero ("more" pause), then clears the line.
@@ -43,6 +48,7 @@ KEYST	=	0x7B0E		; ROM key state: bit 0 = a key is still down
 KUPMAX	=	8		; KEY? polls without a key = key released
 LCDW	=	26		; LCD width in characters
 R_GETKEY =	0xE24A		; key scan II after its hook test
+R_EDDISP =	0xCA7D		; BASIC main loop: PRGMDISP, then the keys
 R_EDLOOP =	0xCA80		; BASIC main loop, after PRGMDISP
 EDMODE	=	0x7880		; BASIC input mode (bit 6: a line is typed)
 EDBUF	=	0x7BB0		; BASIC input buffer, 80 bytes, 0DH at the end
@@ -70,6 +76,7 @@ NLPEND:	.db	0		; a CR is pending
 ECHO:	.db	0		; next EMIT echoes a key
 KEYUP:	.db	0		; KEY? polls without a key, in a row
 BLANKS:	.ascii	"                          "	; LCDW spaces
+OUTBUF:	.ascii	"                          "	; the LCD line, as text
 
 ; CLRLINE -- blank the LCD line, COL = 0  (SJP)
 CLRLINE:
@@ -79,10 +86,27 @@ CLRLINE:
 	LDI	UL,#<BLANKS
 	LDI	XL,#LCDW
 	SJP	R_PUTSL
+	LDI	XH,#>OUTBUF	; and its text
+	LDI	XL,#<OUTBUF
+	LDI	UL,#LCDW
+1$:	LDI	A,#0x20
+	SIN	X
+	DEC	UL
+	BZR	1$
 	POP	U
 	POP	Y
 	LDI	A,#0
 	STA	(COL)
+	RTN
+
+; OBADR -- X = OUTBUF + COL  (SJP), A is lost
+OBADR:	LDI	A,#<OUTBUF
+	REC
+	ADC	(COL)
+	STA	XL
+	LDI	A,#>OUTBUF
+	ADI	A,#0
+	STA	XH
 	RTN
 
 ; MKROOM -- make sure COL < LCDW  (SJP)
@@ -115,6 +139,10 @@ PUTCHR:	PSH	A
 	SJP	SETCUR
 	POP	A
 	STA	(LASTC)
+	PSH	A
+	SJP	OBADR		; the text of the LCD line
+	POP	A
+	STA	(X)
 	ROMCALL	R_PUTC
 	LDA	(COL)
 	INC	A
@@ -264,6 +292,21 @@ TY2:	LDA	(TADR)
 4$:	SJP	SETCUR		; display it
 	PSH	Y
 	PSH	U
+	SJP	OBADR		; the text of the LCD line
+	LDA	XH
+	STA	YH
+	LDA	XL
+	STA	YL
+	LDA	(TADR)
+	STA	XH
+	LDA	(TADR+1)
+	STA	XL
+	LDA	(TRUN)
+	STA	UL
+5$:	LIN	X
+	SIN	Y
+	DEC	UL
+	BZR	5$
 	LDA	(TADR)
 	STA	UH
 	LDA	(TADR+1)
@@ -606,10 +649,13 @@ KEY:	ANI	(CURSF),#0x7E	; no ROM blink cursor
 ; line from 7BB0H, clears the LCD and returns to
 ; Forth.  So the output of the line ("ok", or the
 ; results and "ok") starts on a blank LCD.
-; The loop starts in the mode BASIC has after it
-; shows a result (7880H = 20H): the LCD keeps the
-; output, the first character starts a new line,
-; and LEFT or RIGHT bring back the last line.
+; After output, the loop starts in the mode BASIC
+; has after it shows a result (7880H = 20H): the LCD
+; keeps the output, the first character starts a new
+; line (but see OPCOPY), and LEFT or RIGHT bring back
+; the last line.  After a line without output, it
+; starts as BASIC does after CLEAR: the line is ">"
+; (7880H = 00H).
 ; At most EDLEN (80) characters, as in BASIC.
 	HEAD	0
 	.db	6
@@ -653,6 +699,8 @@ ACCEPT:	POPX			; +n, at most EDLEN
 	LDI	A,#0x55
 	STA	(KHFLAG)
 	ANI	(CURSF),#0x7E	; no blink left from before
+	LDA	(OUTP)
+	BZS	4$		; no output: the > prompt
 	LDI	A,#0x20		; "a result is shown"
 	STA	(EDMODE)
 	LDI	YH,#>EDBUF	; Y = just after the 0DH at the
@@ -661,6 +709,20 @@ ACCEPT:	POPX			; +n, at most EDLEN
 	CPI	A,#0x0D
 	BZR	3$
 	JMP	R_EDLOOP
+4$:	LDI	YH,#>EDBUF	; as BASIC after a statement
+	LDI	YL,#<EDBUF	;  without output: the line is
+	LDI	A,#0x3E		;  ">", mode 00H, and the loop
+	SIN	Y		;  draws it
+	LDI	UL,#EDLEN-1
+5$:	LDI	A,#0x0D
+	SIN	Y
+	DEC	UL
+	BZR	5$
+	LDI	A,#0
+	STA	(EDMODE)
+	LDI	YH,#>EDBUF	; Y ran to 7C00H: the cursor
+	LDI	YL,#<EDBUF+1	;  after the >
+	JMP	R_EDDISP
 
 ; KHOOK -- the key hook.  Key scan II jumps here
 ;   (interrupts off, PV from bit 0 of the address,
@@ -694,13 +756,86 @@ KHOOK:	LDA	(OLDHF)		; read the key: through the old
 	BCH	6$
 5$:	BII	(EDMODE),#0x40	; first character after a result:
 	BZR	6$		;  not BASIC's "go on with the
-	ANI	(EDMODE),#0xDF	;  result", just a new line
+	BII	(EDMODE),#0x20	;  result" but Forth's
+	BZS	6$
+	ANI	(EDMODE),#0xDF
+	SJP	OPCOPY
 6$:	LDA	(KHFLG)
 	ATT
 	LDA	(KHKEY)
 	RTN
 KHPASS:	.db	0x01,0x02,0x08,0x0C,0x0E,0x18,0x1C,0x1D,0
 				; SHIFT SML LEFT RIGHT ON CL INS DEL
+
+; OPCOPY -- the first key after a result.  If it is
+;   a space, put the result in the line first, as
+;   BASIC does with an operator (CE5DH): the text of
+;   the LCD line without the spaces at its start and
+;   end.  Then the line is typed (7880H = 40H) and Y
+;   is the cursor, after the result, where the ROM
+;   puts the space.  Any other key (an operator too)
+;   leaves Y alone: it starts a new line.  (SJP)
+OPCOPY:	LDA	(KHKEY)
+	CPI	A,#0x20
+	BZR	9$		; not a space
+	LDI	A,#0xFF		; OBS = first non-space, or FFH
+	STA	(OBS)
+	LDI	A,#0		; OBE = after the last non-space
+	STA	(OBE)
+	STA	(OBI)
+	LDI	XH,#>OUTBUF
+	LDI	XL,#<OUTBUF
+2$:	LDA	(OBI)
+	CPA	(COL)
+	BZS	4$
+	LIN	X
+	CPI	A,#0x20
+	BZS	3$
+	LDA	(OBS)
+	CPI	A,#0xFF
+	BZR	21$
+	LDA	(OBI)
+	STA	(OBS)
+21$:	LDA	(OBI)
+	INC	A
+	STA	(OBE)
+3$:	LDA	(OBI)
+	INC	A
+	STA	(OBI)
+	BCH	2$
+4$:	LDA	(OBS)
+	CPI	A,#0xFF
+	BZS	9$		; no result on the LCD
+	LDI	YH,#>EDBUF	; an empty line
+	LDI	YL,#<EDBUF
+	LDI	UL,#EDLEN
+5$:	LDI	A,#0x0D
+	SIN	Y
+	DEC	UL
+	BZR	5$
+	LDA	(COL)		; X = OUTBUF + OBS
+	PSH	A
+	LDA	(OBS)
+	STA	(COL)
+	SJP	OBADR
+	POP	A
+	STA	(COL)
+	LDA	(OBE)		; UL = OBE - OBS
+	SEC
+	SBC	(OBS)
+	STA	UL
+	LDI	YH,#>EDBUF	; Y ran to 7C00H
+	LDI	YL,#<EDBUF
+6$:	LIN	X		; the result
+	SIN	Y
+	DEC	UL
+	BZR	6$
+	LDI	A,#0x40		; a line is typed
+	STA	(EDMODE)
+9$:	RTN
+OBS:	.db	0
+OBE:	.db	0
+OBI:	.db	0
 
 ; KCHAIN -- call the old hook as key scan II does
 KCHAIN:	LDA	(OLDHV)

@@ -24,4 +24,10 @@ X
 0 CARET ! PAGE KEY .
 Y
 1 CARET !
+5 4 . .
+ + .
+7 .
+-5 .
+
+-1 . DEPTH .
 BYE
