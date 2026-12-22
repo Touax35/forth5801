@@ -75,7 +75,7 @@ Key scan II starts at E243H with a test: if (79D4H) = 55H, it jumps to the addre
 2. It sets 7880H = 20H (a result is shown) and Y = after the 0DH of the last line in 7BB0H. Then it jumps to CA80H, after PRGMDISP, so the LCD keeps the Forth output.
 3. `KHOOK` turns interrupts on, as key scan II without a hook leaves them, and calls GETKEY. If there was an old hook, it calls that instead, as key scan II would.
 4. `KHOOK` gives the ROM these keys: characters, SHIFT, SML, ◀, ▶, ON, CL, INS and DEL. It drops the others, because they start BASIC actions. For the first character after a result, it clears bit 5 of 7880H, so that BASIC does not put its own last result into the Forth line.
-5. On ENTER, it removes the hook, clears the blink bits of 787CH and draws the cursor cell back with its character. It copies the line from 7BB0H to the Forth buffer and sets the Forth column from 7A08H. If the LCD does not show all of the line, the output that follows starts on a blank line.
+5. On ENTER, it removes the hook and clears the blink bits of 787CH. It copies the line from 7BB0H to the Forth buffer. Then it clears the LCD and sets the Forth column to 0, so the output of the line starts on a blank line. BASIC keeps the line on the LCD after ENTER. Forth does not.
 
 The line stays in 7BB0H, so ◀ or ▶ as the first key of the next line brings it back, as in BASIC.
 

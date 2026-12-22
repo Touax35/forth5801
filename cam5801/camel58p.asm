@@ -12,8 +12,9 @@
 ;   - Program output never clears the line by
 ;     itself: after CR it goes on after a space.
 ;     The first key you type after program output
-;     clears the line.  So the input line, its
-;     result and "ok" stay visible until you start
+;     clears the line.  ENTER at the end of an input
+;     line clears the line too.  So the result of a
+;     line and "ok" stay visible until you start
 ;     typing the next line.
 ;   - When the line is full, output that is NOT the
 ;     echo of a key waits for a key first if MORE is
@@ -602,7 +603,9 @@ KEY:	ANI	(CURSF),#0x7E	; no ROM blink cursor
 ; back to the ROM, which edits the buffer 7BB0H and
 ; draws it with the cursor and the scroll window.
 ; On ENTER, KHOOK does not go back: it takes the
-; line from 7BB0H and returns to Forth.
+; line from 7BB0H, clears the LCD and returns to
+; Forth.  So the output of the line ("ok", or the
+; results and "ok") starts on a blank LCD.
 ; The loop starts in the mode BASIC has after it
 ; shows a result (7880H = 20H): the LCD keeps the
 ; output, the first character starts a new line,
@@ -727,7 +730,7 @@ KENTER:	LDA	(OLDHF)		; the old hook back
 	LDI	A,#0		; copy the line, if one is typed
 	STA	(ACCNT)
 	BII	(EDMODE),#0x40
-	BZS	4$		; none: the LCD is left as it is
+	BZS	2$		; none: an empty line
 	LDI	YH,#>EDBUF
 	LDI	YL,#<EDBUF
 	LDA	(ACADR)
@@ -745,43 +748,12 @@ KENTER:	LDA	(OLDHF)		; the old hook back
 	INC	A
 	STA	(ACCNT)
 	BCH	1$
-2$:	LDA	(CURSP)	; draw the cursor cell back with
-	SEC			;  its own character
-	SBI	A,#<DISPBUF
-	CPI	A,#LCDW
-	BCS	7$		; C=1: not on the LCD
-	STA	(COL)
-	SJP	SETCUR
-	LDA	(CURSP)
-	STA	XL
-	LDI	XH,#>DISPBUF
-	LDA	(X)
-	BZR	8$
-	LDI	A,#0x20
-8$:	SJP	R_PUTC
-7$:	LDI	XH,#>DISPBUF	; COL = the characters on the LCD
-	LDI	XL,#<DISPBUF
-	LDI	A,#0
-	STA	(COL)
-3$:	LDA	(COL)
-	CPI	A,#LCDW
-	BZS	5$
-	LIN	X
-	CPI	A,#0
-	BZS	5$
+2$:	SJP	CLRLINE		; ENTER clears the LCD: the output
+	LDI	A,#0x20		;  of the line starts at column 0
 	STA	(LASTC)
-	LDA	(COL)
-	INC	A
-	STA	(COL)
-	BCH	3$
-5$:	LDA	(COL)		; the LCD does not show all of the
-	CPA	(ACCNT)		;  line: the output starts on a
-	BZS	6$		;  blank line
-	SJP	CLRLINE
-6$:	LDI	A,#0
+	LDI	A,#0
 	STA	(OUTP)
 	STA	(NLPEND)
-4$:	LDI	A,#0
 	STA	(ECHO)
 	LDA	(ACSAVY)	; Forth IP and PSP back
 	STA	YH

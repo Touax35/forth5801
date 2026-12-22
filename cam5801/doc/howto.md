@@ -141,7 +141,7 @@ The PC-1500 image needs a **CE-155 8 KB RAM module**, so that RAM runs from 3800
    The kernel overwrites the start of the BASIC program area. Save any BASIC program first.
 3. **Start it** from BASIC by typing `CALL &3800` and pressing ENTER. The LCD shows `CamelForth/5801 v1.2`.
 4. **Use it.**
-   - Type a line and press ENTER. The line, its result and `ok` stay visible until you type the next line.
+   - Type a line and press ENTER. ENTER clears the LCD, then the result of the line and `ok` show. For example, `1 2 + .` gives `3 ok`. They stay visible until you type the next line.
    - The line editor is the one of BASIC: ◀ and ▶ move the cursor, a key typed on a character replaces it, INS and DEL (SHIFT ▶ and SHIFT ◀) insert and delete, CL clears the line. A line can have 80 characters, and the LCD scrolls over it.
    - ◀ or ▶ as the first key brings back the last line, to change it and run it again.
    - ↑, ↓, OFF, F1–F6, RCL, DEF and MODE do nothing while you type a line. A program gets them from `KEY`.

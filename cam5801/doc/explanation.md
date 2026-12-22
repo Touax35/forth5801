@@ -166,8 +166,9 @@ Because the ROM routines use X, Y and U freely, each call saves the IP (Y) and d
 
 The interesting part is the **display: one line of 26 characters**. CamelForth assumes a scrolling terminal: it echoes input, prints results, then `ok`, and uses `CR` freely. On one line, a naive mapping would wipe each result as soon as the next `CR` or `ok` arrived. `camel58p.asm` uses these rules instead:
 
-- **Output never clears the line by itself.** A `CR` only records that a new line is due, and the next output character is preceded by a space. So `7 SQ .` leaves `7 SQ . 49 ok` on the LCD.
-- **Typing clears it.** The first character that you type after program output clears the line. You therefore see your last command and its result until you start the next one. In `ACCEPT` the ROM editor does this. For a program that echoes `KEY` with `EMIT`, `KEY` marks the key as about to be echoed, and the echo clears the line.
+- **Output never clears the line by itself.** A `CR` only records that a new line is due, and the next output character is preceded by a space. So `7 SQ .` leaves `49 ok` on the LCD.
+- **ENTER clears it.** When you press ENTER at the end of an input line, `ACCEPT` clears the LCD. So the output of the line starts at column 0, and `QUIT` prints no space after `ACCEPT`. `: SQ DUP * ;` leaves `ok`, and `1 2 + .` leaves `3 ok`.
+- **Typing clears it.** The first character that you type after program output clears the line. You therefore see the result of your last command until you start the next one. In `ACCEPT` the ROM editor does this. For a program that echoes `KEY` with `EMIT`, `KEY` marks the key as about to be echoed, and the echo clears the line.
 - **Overflow pauses.** When program output reaches column 26, Forth waits for a key (the classic "more" prompt), then continues on a fresh line. Typing never pauses. `MORE` turns the pause off, for example around `WORDS`.
 - **Forth keeps its own column.** The ROM cursor wraps to 0 after the last column, so it cannot tell a full line from an empty one.
 
@@ -180,7 +181,7 @@ The ROM has no line-input routine that a program can call. The editor is a part 
 1. `ACCEPT` saves the Forth registers and puts the address of `KHOOK` in the key hook of key scan II (79D4H = 55H, address at 785BH). The expansion module of the PC-1500 uses the same hook for its command history.
 2. It jumps into the loop at CA80H, just after the line is drawn, in the mode that BASIC has after it shows a result (7880H = 20H). So the LCD keeps the Forth output until the first key.
 3. The loop calls key scan II, which jumps to `KHOOK`. `KHOOK` reads the key with the rest of key scan II (E24AH) and gives the edit keys back to the ROM. The ROM edits the buffer 7BB0H, draws it, and blinks the cursor.
-4. On ENTER, `KHOOK` does not return to the ROM. It removes the hook, puts the Forth registers back, copies the line from 7BB0H and returns to Forth.
+4. On ENTER, `KHOOK` does not return to the ROM. It removes the hook, puts the Forth registers back, copies the line from 7BB0H, clears the LCD and returns to Forth.
 
 Three details keep it the same as BASIC and safe for Forth:
 
