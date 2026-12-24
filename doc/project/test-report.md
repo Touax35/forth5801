@@ -5,7 +5,7 @@ Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 
 ## Run of 2026-12-24
 
-The run uses the work tree on top of commit 8794d5a, not yet committed, on macOS 27.2 (Apple silicon). It starts from the files that git can commit, with no build output. `sail5801` was built from its work tree on top of commit 0ad349b.
+The run uses the files of commit 54dd4fa (without this report) on macOS 27.2 (Apple silicon). It starts from the files that git can commit, with no build output. `sail5801` was built from its work tree on top of commit 0ad349b.
 
 | Command in `forth5801` | Result | Detail |
 |---|---|---|
