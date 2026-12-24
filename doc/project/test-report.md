@@ -19,6 +19,8 @@ The run uses the files of commit 54dd4fa (without this report) on macOS 27.2 (Ap
 
 `sdcc-pc1500` and `ucsim5801` were not built again from a clean tree for this run.
 
+After that run, the SPDX and copyright lines that we had added to the four CamelForth files were removed. The images built from them are byte for byte the same.
+
 ## Checked by hand on the same day
 
 The shell image ran on the real PC-1500 ROM in the Sail emulator: it showed the RUN line, computed `2 3 + .`, defined and ran a word, and reported an unknown word. A source line with an unknown word stopped the build of the image.

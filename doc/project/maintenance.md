@@ -21,7 +21,7 @@ Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 | Files | Origin | Licence |
 |---|---|---|
 | `cam5801/*.azm`, `readme.z80`, `gloss*.txt` | CamelForth/80 v1.2, Bradford J. Rodriguez, unchanged | GPL-3.0 |
-| `cam5801/camel58*.asm` | Port of CamelForth/80 v1.2 | GPL-3.0-or-later |
+| `cam5801/camel58.asm`, `camel58d.asm`, `camel58h.asm`, `cameltsw.asm` | Port of CamelForth/80 v1.2. They keep the notice of their author and get no licence line of ours | GPL-3.0-or-later |
 | `cam5801/tests/hayes/` | Johns Hopkins University / APL | Free to distribute with their notice |
 
 ## Release
