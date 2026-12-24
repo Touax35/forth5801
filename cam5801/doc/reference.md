@@ -144,8 +144,8 @@ The map is fixed relative to `EM`. The values below are for `EM = 0x8000`, `KORG
 
 | Address | Size | Use |
 |---|---|---|
-| `0x1000` | 5881 B | Kernel. `RESET` is at 0x1000 and `UPTR` at 0x1014 |
-| `0x2725` (`HERE` at boot) | 22 107 B free | User dictionary, which grows up |
+| `0x1000` | 6009 B | Kernel. `RESET` is at 0x1000 and `UPTR` at 0x1014 |
+| `0x2779` (`HERE` at boot) | 22 023 B free | User dictionary, which grows up |
 | `0x7D80` (`TIB`, UP−0x80) | 128 B | Terminal input buffer |
 | `0x7E00` (`U0`, UP) | 128 B | User area |
 | `0x7E80`…`0x7EFF` | 128 B | Data stack (64 cells), grows down from `S0` |
@@ -245,7 +245,7 @@ The input file is set with `set hw simif fin "path"`. `KEY` returns LF (0x0A) as
 | INS (SHIFT ▶) | 1CH | In `ACCEPT`: insert a space at the cursor |
 | DEL (SHIFT ◀) | 1DH | In `ACCEPT`: delete the character at the cursor |
 | CL | 18H | In `ACCEPT`: clear the line |
-| ON | 0EH | `KEY` first clears PB7 of `#F00BH` (LH5810 IF register, ME1); otherwise key scan II would keep returning 0EH. `ACCEPT` gives it to the ROM, as BASIC does |
+| ON | 0EH | `KEY` first clears PB7 of `#F00BH` (LH5810 IF register, ME1). Otherwise key scan II would keep returning 0EH. `ACCEPT` gives it to the ROM, as BASIC does |
 | SHIFT 01, SML 02 | as listed | `ACCEPT` gives them to the ROM |
 | ↑ 0A, ↓ 0B, OFF 0F, F1–F6 11–16, RCL 19, DEF 1B, MODE 1F | as listed | `KEY` returns them. `ACCEPT` ignores them, because in BASIC they start BASIC actions |
 
@@ -260,12 +260,12 @@ The input file is set with `set hw simif fin "path"`. `KEY` returns LF (0x0A) as
 - `KEY` shows `_` at the next column if **`CARET`** is non-zero (the default), but only while the line holds no program output, for example after `PAGE`. After output the next key clears the line, so `KEY` shows no cursor. BASIC shows none there either.
 - The banner is `CamelForth/5801 v1.2`, which fits in 26 characters.
 
-**Memory (CE-155).** RAM runs from 3800H to 5FFFH: the internal 4000H–47FFH plus the module. The display RAM is 7600H–77FFH and the system RAM 7800H–7BFFH; both are left alone.
+**Memory (CE-155).** RAM runs from 3800H to 5FFFH: the internal 4000H–47FFH plus the module. The display RAM is 7600H–77FFH and the system RAM 7800H–7BFFH. Both are left alone.
 
 | Address | Use |
 |---|---|
-| `0x3800` (`KORG`) | Kernel, 7469 bytes |
-| `0x552D` | First free byte (`HERE`). 2131 bytes of dictionary |
+| `0x3800` (`KORG`) | Kernel, 7760 bytes |
+| `0x5650` | First free byte (`HERE`). 1840 bytes of dictionary |
 | `0x5D80` | TIB |
 | `0x5E00` | User area |
 | `0x5F00` | `S0` |
@@ -292,7 +292,7 @@ The input file is set with `set hw simif fin "path"`. `KEY` returns LF (0x0A) as
 | Area | v1.2 (Z80, CP/M) | This port | Why |
 |---|---|---|---|
 | Primitives | Z80 code | Rewritten by hand for the LH5801 | CPU |
-| Code field | `CALL` (`0CDh`) | `SJP` (`0BEh`); `>BODY` is still +3 | CPU |
+| Code field | `CALL` (`0CDh`) | `SJP` (`0BEh`). `>BODY` is still +3 | CPU |
 | Terminal | BDOS (`BDOS`, `SAVEKEY`, `CPMACCEPT`) | simif `EMIT`/`KEY`/`KEY?`/`BYE`. `QUIT` uses `ACCEPT` | Platform |
 | `TIB` | Constant 0x82 | `-80h USER TIB` | No CP/M buffer |
 | `COLD` | Interprets the CP/M command tail | Removed. New banner | Platform |
@@ -314,7 +314,7 @@ v1.2 does not define these, and neither does the port: `\`, `.(`, `TRUE`, `FALSE
 
 - `sdaslh5801` spells exclusive OR `EOR`, as the manual does. It has no `XOR`.
 - `LOP` takes the manual's format `LOP i`: i is the distance back from the next instruction. Write `LOP .+2-label` to loop back to `label`.
-- Symbols are case-sensitive, and `.dw` is big-endian. A `Bcc` reaches ±255 bytes; out-of-range branches fail with error `<a>`.
+- Symbols are case-sensitive, and `.dw` is big-endian. A `Bcc` reaches ±255 bytes. Out-of-range branches fail with error `<a>`.
 - A macro call inside a skipped `.if` branch still fails if the macro is not defined yet. This is why `cameltst58.asm` and `cameltsw.asm` are separate files.
 - Start ucsim as `ucsim_lh5801 -q -R 0 -e 'exec "cmds"' image.ihx`.
 - Useful ucsim commands: `break 0xADDR`, `go`, `step N`, `info reg`, `dump /h rom FROM TO`, `state` (prints instruction and clock counts).
@@ -323,14 +323,14 @@ v1.2 does not define these, and neither does the port: `\`, `.(`, `TRUE`, `FALSE
 
 | Test | Input | Pass condition |
 |---|---|---|
-| autoload | `camel58pxt.ihx` on `tests/autoload.fth`: `COLD` interprets the text of `tests/autoload.asm` line by line (a `\` comment ends at its line; each line sees the data stack as it was before `EVAL-LINES`) | Output = `tests/autoload.expected` |
+| autoload | `camel58pxt.ihx` on `tests/autoload.fth`: `COLD` interprets the text of `tests/autoload.asm` line by line (a `\` comment ends at its line. Each line sees the data stack as it was before `EVAL-LINES`) | Output = `tests/autoload.expected` |
 | pc1500 | `camel58pt.ihx` on `tests/pc1500.fth`: the PC-1500 I/O layer on a fake ROM, which prints the LCD line each time Forth waits after ENTER. Covers `ACCEPT` through the key hook (on a stand-in for the BASIC loop: characters, ◀ and ▶, no scrolling), line clearing, the "more" pause, control-key codes from `KEY` (CL, ↓, RCL), `KEY?`, `MORE`, `CARET`, and `BYE` back to the fake BASIC | Output = `tests/pc1500.expected` |
 | smoke | `cameltst58.ihx`. A hand-written thread, no text interpreter: nesting, `lit`, stack ops, arithmetic, UM*, UM/MOD, compares, DO/LOOP, memory dump | Output = `tests/smoke.expected` |
 | sanity | `tests/sanity.fth`: about 40 lines covering primitives, control flow (including two WHILEs), defining words, DOES>, strings, overlapping CMOVE/CMOVE>/MOVE, FILL, `ABORT"`, an undefined word | Output = `tests/sanity.expected` |
 | arith | `prelude` + `arith.fth`: about 1000 seeded random checks against Python. Covers UM*, UM/MOD, M*, SM/REM, FM/MOD, `*/MOD`, `/`, MOD, `+ - *`, LSHIFT, RSHIFT, `2/`, NEGATE, `< U< =` | `ARITH DONE, FAILURES: 0` |
 | core | `prelude` + Hayes `tester.fr` + `core.fr` (v1.2) + `core_end.fth` | `End of Core word set tests` and `#ERRORS: 0` |
 
-All four pass. The `ACCEPT` test inside `core.fr` reads an empty line from the file.
+All of them pass. The `ACCEPT` test inside `core.fr` reads an empty line from the file.
 
 ## Performance
 
@@ -349,13 +349,13 @@ These numbers come from the ucsim cycle counter. Times assume the PC-1500's 1.3 
 
 ## Glossary
 
-All 214 words, in dictionary order within each file. The table is generated from the source headers and their stack comments.
+All 216 words, in dictionary order within each file. The table is generated from the source headers and their stack comments.
 
 - **Set:** C = ANS Core, X = ANS extension, Z = internal or CamelForth-specific.
 - ***imm*** marks an immediate word.
 - Lower-case names (`lit`, `branch`, `?branch`, `(do)`, `(loop)`, `(+loop)`) are internal words, written exactly as shown.
 
-### Primitives and defining words — `camel58.asm`
+### Primitives and defining words: `camel58.asm`
 
 | Word | Set | Stack effect | Description |
 |---|---|---|---|
@@ -427,7 +427,7 @@ All 214 words, in dictionary order within each file. The table is generated from
 | `SCAN` | Z | `c-addr u c -- c-addr' u'` |  |
 | `S=` | Z | `c-addr1 c-addr2 u -- n` | string compare |
 
-### Terminal I/O (ucsim) — `camel58i.asm`
+### Terminal I/O (ucsim): `camel58i.asm`
 
 | Word | Set | Stack effect | Description |
 |---|---|---|---|
@@ -436,7 +436,7 @@ All 214 words, in dictionary order within each file. The table is generated from
 | `KEY` | C | `-- c` | get character from keyboard |
 | `BYE` | X | `i*x --` | return to the simulator |
 
-### CPU dependencies — `camel58d.asm`
+### CPU dependencies: `camel58d.asm`
 
 | Word | Set | Stack effect | Description |
 |---|---|---|---|
@@ -457,7 +457,7 @@ All 214 words, in dictionary order within each file. The table is generated from
 | `,DEST` | Z | `dest --` | append a branch address |
 | `!DEST` | Z | `dest adrs --` | change a branch dest'n |
 
-### High-level words — `camel58h.asm`
+### High-level words: `camel58h.asm`
 
 | Word | Set | Stack effect | Description |
 |---|---|---|---|
@@ -548,6 +548,8 @@ All 214 words, in dictionary order within each file. The table is generated from
 | `EVAL-LINES` | Z | `i*x c-addr u -- j*x` | interpret text one line at a time (only when `AUTOLOAD` is defined) |
 | `QUIT` | C | `--` | R: i*x --    interpret from kbd |
 | `ABORT` | C | `i*x --` | R: j*x --   clear stk & QUIT |
+| `?COMP` | Z | `--` | error `ERR-COMP` if not compiling |
+| `?STACK` | Z | `--` | error `ERR-EMTY` if the stack went below empty |
 | `?ABORT` | Z | `f c-addr u --` | abort & print msg |
 | `ABORT"` *imm* | C | `i*x 0` | -- i*x   R: j*x -- j*x  x1=0 |
 | `'` | C | `-- xt` | find word in dictionary |
@@ -590,16 +592,16 @@ All 214 words, in dictionary order within each file. The table is generated from
 | `.S` | X | `--` | print stack contents |
 | `COLD` | Z | `--` | cold start Forth system |
 
-<!-- 214 words, generated from the source headers -->
+<!-- 216 words, generated from the source headers -->
 
-### PC-1500 build only — `camel58p.asm`
+### PC-1500 build only: `camel58p.asm`
 
-In the PC-1500 build these words replace `EMIT`, `KEY?`, `KEY` and `BYE` from `camel58i.asm`, and `CR`, `TYPE` and `ACCEPT` from `camel58h.asm`. That build has 221 words.
+In the PC-1500 build these words replace `EMIT`, `KEY?`, `KEY` and `BYE` from `camel58i.asm`, and `CR`, `TYPE` and `ACCEPT` from `camel58h.asm`. That build has 223 words.
 
 | Word | Set | Stack effect | Description |
 |---|---|---|---|
 | `EMIT` | C | `c --` | Output a character to the LCD (one-line terminal rules above) |
-| `CR` | C | `--` | Start a new line (pending; see above) |
+| `CR` | C | `--` | Start a new line (pending. See above) |
 | `MORE` | Z | `-- a-addr` | Variable: non-zero → pause when output fills the LCD line |
 | `KEY?` | X | `-- f` | True if a key is held now (ROM key scan I). After 8 polls without a key, tells key scan II that the last key is up |
 | `KEY` | C | `-- c` | Wait for a key (ROM key scan II), mapped to ASCII. Shows `_` at the next column, see `CARET` |

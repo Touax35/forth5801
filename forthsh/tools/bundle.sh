@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 # Concatenate the forthsh sources in load order into one file for the target.
 # Usage: tools/bundle.sh [out-file]
 # Default out-file: forthsh.fs (at repo root)

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 """One-shot converter: CamelForth/80 high-level source (Z80MR syntax) to
 ASxxxx (sdaslh5801) syntax for the LH5801 port.
 

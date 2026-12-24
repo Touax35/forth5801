@@ -2,7 +2,7 @@
 
 Historical **self-contained** viewport sketch for CamelForth. It uses a larger
 `VIEW-WIDTH` constant (36) and **h/j/k/l** on a serial-style driver, not the
-**26×1** `LINE26` model in forthsh. **forthsh does not load this code** —
+**26×1** `LINE26` model in forthsh. **forthsh does not load this code**:
 production sources are `src/vp-*.fs`, `line26.fs`, `shell.fs`.
 
 Design background: [RATIONALE.md](../RATIONALE.md). Shipped behavior:
@@ -138,7 +138,7 @@ E* 3/16 C9  I  : SQUARE DUP 2 * ;
 : VP-SAVE ( -- )  UPDATE SAVE-BUFFERS  0 VP-DIRTY ! ;
 ```
 
-## Key dispatcher (sample — not forthsh)
+## Key dispatcher (sample: not forthsh)
 
 ```forth
 : VP-DO-KEY ( c -- )
@@ -180,7 +180,7 @@ E* 3/16 C9  I  : SQUARE DUP 2 * ;
 ## Portability notes
 
 1. No block support: use a RAM 1 KiB buffer and custom save (as in `blocks.fs`).
-2. `CMOVE`, `KEY?`, etc. may be extensions — check `WORDS` on your build.
+2. `CMOVE`, `KEY?`, etc. may be extensions: check `WORDS` on your build.
 3. Re-cache the current line before printing (`VP-CACHE`) because block-buffer
    addresses may be invalidated by `TYPE` / `EMIT`.
 4. On forthsh’s target, replace `CR` and scattered `EMIT` with `LINE26` and

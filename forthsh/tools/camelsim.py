@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 """Model of CamelForth/Z80 v1.2 for running forthsh on a PC.
 
 Only what forthsh relies on is modelled, with the kernel's semantics:

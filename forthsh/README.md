@@ -1,7 +1,9 @@
 # forthsh
 
 A Forth development UI for a **26×1 character display** and a standard
-keyboard, running on **CamelForth/Z80 v1.2** (cam80-12). It provides a
+keyboard. On the PC-1500 it runs on **CamelForth/5801** ([../cam5801](../cam5801/README.lh5801.md)).
+It was written for CamelForth/Z80 v1.2 (cam80-12), and the tests on a PC
+still model that kernel. It provides a
 one-line RUN shell and a block editor that views a 64-character source
 line through an 18-character window, so you can edit, save, load and test
 without a terminal.
@@ -9,7 +11,7 @@ without a terminal.
 | Document | Audience |
 |----------|----------|
 | [USER_GUIDE.md](USER_GUIDE.md) | How to use RUN, editor, blocks, and keys (with diagrams) |
-| [RATIONALE.md](RATIONALE.md) | Why the UI is shaped this way; proposal vs shipped features |
+| [RATIONALE.md](RATIONALE.md) | Why the UI is shaped this way. Proposal vs shipped features |
 | [PLAN.md](PLAN.md) | Layout constants, modules, implementation status |
 | [docs/REFERENCE-VIEWPORT.md](docs/REFERENCE-VIEWPORT.md) | Historical CamelForth sample (not loaded) |
 | [note.txt](note.txt) | Redirect stub (content moved to the files above) |
@@ -25,7 +27,7 @@ Load the sources in this order (each file uses words from the previous ones):
 constants catch blocks line26 vp-core vp-show vp-edit vp-nav vp-keys shell capture
 ```
 
-`powershell -File tools\bundle.ps1` writes them, in that order, to a single
+`tools/bundle.sh` (on Windows, `powershell -File tools\bundle.ps1`) writes them, in that order, to a single
 `forthsh.fs`. Then start the UI:
 
 ```
@@ -58,18 +60,18 @@ forthsh uses only the kernel's `EMIT`, `KEY` and `KEY?` for I/O.
   It must also deliver Enter 13, Esc 27, Backspace 8 (or rubout 127),
   Tab 9, Ctrl-E 5 and Ctrl-S 19.
 - **`KEY?`**: returns true when a key is waiting. It is polled to blink the
-  cursor. Set `0 BLINK-RATE !` for a steady cursor; otherwise tune the
+  cursor. Set `0 BLINK-RATE !` for a steady cursor. Otherwise tune the
   value (polls per blink phase) to the CPU speed.
 
 To check the keyboard mapping, run `KEY-TEST`. It shows the byte value of
-each key you press; Esc ends it.
+each key you press. Esc ends it.
 
 ## Block storage
 
 cam80-12 has no `BLOCK`, so `blocks.fs` provides `BLOCK`, `BUFFER`,
 `UPDATE`, `SAVE-BUFFERS`, `EMPTY-BUFFERS` and `FLUSH`, with a single
 1 KiB buffer that is written back when it is dirty. `LOAD` and `THRU`
-are in `shell.fs`. Blocks are numbered from 1 to `#BLOCKS`; any other
+are in `shell.fs`. Blocks are numbered from 1 to `#BLOCKS`. Any other
 number gives error -35.
 
 By default, storage is a RAM disk of 4 blocks, lost at power-off. To use
@@ -85,7 +87,7 @@ no `ERASE`.
 
 ## RUN line
 
-Step-by-step usage: [USER_GUIDE.md — RUN line](USER_GUIDE.md#run-line--type-run-see-the-stack).
+Step-by-step usage: [USER_GUIDE.md: RUN line](USER_GUIDE.md#run-line-type-run-see-the-stack).
 
 ```
 3    25>5 SQUARE .          typing: depth, top of stack, input tail
@@ -106,7 +108,7 @@ Step-by-step usage: [USER_GUIDE.md — RUN line](USER_GUIDE.md#run-line--type-ru
 | Backspace | delete the last character |
 | Up | recall the previous line |
 | Down / Esc | clear the line (Esc on an empty line also clears the output) |
-| Tab | show the next stack item in the stack field; the prompt shows its index |
+| Tab | show the next stack item in the stack field. The prompt shows its index |
 | Ctrl-E | open the editor (at a LOAD error, or at a definition shown by HELP) |
 | H or ? | on the ERR line: help for the word that failed |
 
@@ -132,9 +134,9 @@ E*01:03 : SQUARE DUP * ;
 - The window scrolls horizontally to keep the cursor visible.
 - **Command mode** uses **arrow keys** for motion and **upper-case**
   letters for commands (hold Shift). Lower-case command letters are
-  ignored; in **I** / **O** you still type source with normal case.
+  ignored. In **I** / **O** you still type source with normal case.
 
-Full workflows and tables: [USER_GUIDE.md](USER_GUIDE.md#block-editor--one-line-many-commands).
+Full workflows and tables: [USER_GUIDE.md](USER_GUIDE.md#block-editor-one-line-many-commands).
 
 | Key | Action | Key | Action |
 |---|---|---|---|
@@ -198,7 +200,7 @@ The build is done once and kept:
    `src/pc1500.fs` right after `constants.fs`. It writes `forthsh.img`
    (kernel + dictionary, for 0000H) and `forthsh.boot` (the line
    `0 MORE ! FORTH-SHELL`, for 8000H). It stops if a line of the source
-   gives an error; `forthsh.log` holds the LCD of each line.
+   gives an error. `forthsh.log` holds the LCD of each line.
 3. Sail loads both files before the first instruction, so `CALL &0`
    starts the RUN line at once.
 
@@ -211,7 +213,7 @@ sources:
 - **Keys.** The cam5801 `KEY` returns every code of the ROM key scan
   (manual 4-4, key code chart). SHIFT (01H) and the next key arrive
   separately: forthsh reads them as a pair. SHIFT and a key with a shifted
-  legend gives that character; SHIFT and any other control key gives 100H
+  legend gives that character. SHIFT and any other control key gives 100H
   plus its code (DEL and INS). The `K-*` constants use these codes (see
   the table in USER_GUIDE.md).
 - **Display.** cam5801's `EMIT` takes 0Dh as a pending new line, not as

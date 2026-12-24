@@ -1,3 +1,5 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 ; ===============================================
 ; PCSTUB.ASM: fake PC-1500 ROM routines for ucsim
 ;   Lets the PC-1500 I/O layer (camel58p.asm) run

@@ -440,9 +440,8 @@ CREATE PR-STR  2 CELLS ALLOT
   BEGIN DUP IF DUP 1- VP-BUF + C@ BL <> ELSE 0 THEN WHILE 1- REPEAT
   VP-BUF +  LINE-SIZE OVER VP-BUF - -
   2DUP BL SCAN NIP - ;
-\ Editor keys. In command mode (E) lower-case h j k l move as in vi and
-\ n repeats the search; upper-case H K L are help, kill line and load.
-\ Every other command letter is case-insensitive (see note.txt).
+\ Editor keys. In command mode (E) use arrow keys for movement; command
+\ letters are upper case (H help, K kill line, L save and load).
 \ In text entry (mode I or O) printable keys are text and Esc returns
 \ to command keys. Arrows, Home/End, PgUp/PgDn, Del, Ins, Ctrl-S and
 \ Ctrl-E work in both.
@@ -485,12 +484,6 @@ CREATE PR-STR  2 CELLS ALLOT
   VP-COUNT @ 10 * + 9999 MIN VP-COUNT ! ;
 
 : VP-NAV-CMD ( c -- )
-  DUP [CHAR] h = IF DROP VP-LEFT  EXIT THEN
-  DUP [CHAR] j = IF DROP VP-DOWN  EXIT THEN
-  DUP [CHAR] k = IF DROP VP-UP    EXIT THEN
-  DUP [CHAR] l = IF DROP VP-RIGHT EXIT THEN
-  DUP [CHAR] n = IF DROP VP-FIND-NEXT EXIT THEN
-  DUP [CHAR] a [CHAR] z 1+ WITHIN IF BL - THEN
   DUP [CHAR] I = IF DROP -1 VP-START-TEXT EXIT THEN
   DUP [CHAR] R = IF DROP  0 VP-START-TEXT EXIT THEN
   DUP [CHAR] A = IF DROP VP-APPEND    EXIT THEN
@@ -509,6 +502,7 @@ CREATE PR-STR  2 CELLS ALLOT
   DUP [CHAR] ' = IF DROP VP-TO-MARK   EXIT THEN
   DUP [CHAR] W = IF DROP VP-FIND-WORD EXIT THEN
   DUP [CHAR] / = IF DROP VP-SEARCH    EXIT THEN
+  DUP [CHAR] N = IF DROP VP-FIND-NEXT EXIT THEN
   DUP [CHAR] + = IF DROP VP-NEXT-BLOCK EXIT THEN
   DUP [CHAR] - = IF DROP VP-PREV-BLOCK EXIT THEN
   DUP [CHAR] G = IF DROP VP-SCR @ VP-COUNT @ VP-GOTO EXIT THEN

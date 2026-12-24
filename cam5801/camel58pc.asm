@@ -1,3 +1,5 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 ; CAMEL58PC.ASM: PC-1500 image (keyboard + LCD through the ROM).
 ; Memory: CE-155 8 KB module, RAM 3800H-5FFFH (with the internal
 ; 4000H-47FFH).  Load the image at KORG and start it from BASIC

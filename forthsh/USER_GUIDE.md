@@ -1,6 +1,6 @@
-# forthsh — User Guide
+# forthsh: User Guide
 
-**forthsh** is a complete Forth development environment on a **single 26-character display** and a normal keyboard. You type and run Forth on the **RUN** line, edit source in **blocks** (16 lines × 64 characters each), save to storage, and load again — without a serial terminal or full-screen editor.
+**forthsh** is a complete Forth development environment on a **single 26-character display** and a normal keyboard. You type and run Forth on the **RUN** line, edit source in **blocks** (16 lines × 64 characters each), save to storage, and load again: without a serial terminal or full-screen editor.
 
 This guide is for **you**, the person at the keyboard.
 
@@ -15,7 +15,7 @@ This guide is for **you**, the person at the keyboard.
 
 ## What you see
 
-Everything happens on **one physical row** of 26 characters. The row is always padded to full width; a blinking `_` marks where the next character will go (when the UI shows a cursor).
+Everything happens on **one physical row** of 26 characters. The row is always padded to full width. A blinking `_` marks where the next character will go (when the UI shows a cursor).
 
 ```text
 |<---------- 26 characters ----------->|
@@ -116,7 +116,7 @@ stateDiagram-v2
 
 ---
 
-## RUN line — type, run, see the stack
+## RUN line: type, run, see the stack
 
 ### Reading the prefix
 
@@ -163,7 +163,7 @@ Forth on the RUN line is normal Forth: definitions with `: … ;`, numbers, `.`,
 
 ---
 
-## Block editor — one line, many commands
+## Block editor: one line, many commands
 
 Open the editor with **Ctrl-E** from RUN, or **`E`** / **`n VP-EDIT`** on the RUN line.
 
@@ -182,14 +182,14 @@ E = command mode (not typing text)
 
 | Char | Meaning |
 |------|---------|
-| **E** | **Command** mode — single-letter commands (and digits for counts) |
-| **I** | **Insert** — characters shift the rest of the line right |
-| **O** | **Overwrite** — characters replace in place |
+| **E** | **Command** mode: single-letter commands (and digits for counts) |
+| **I** | **Insert**: characters shift the rest of the line right |
+| **O** | **Overwrite**: characters replace in place |
 | **\*** (column 2) | This block has edits not yet written to storage |
 | **`01:03`** | Block 1, line 3 (zero-based line 3 = 4th line) |
 | **`#  12`** | You typed `1` `2` as a numeric prefix (used with **G** or **B**) |
 
-Long lines scroll: only 18 characters are visible; **Home** / **End** and **←** / **→** move the cursor and the window follows.
+Long lines scroll: only 18 characters are visible. **Home** / **End** and **←** / **→** move the cursor and the window follows.
 
 ### Two editing sub-modes
 
@@ -204,7 +204,7 @@ flowchart TB
   OVR -->|"Esc"| CMD
 ```
 
-- In **I** or **O**, printable keys edit text; **Esc** returns to **E**.
+- In **I** or **O**, printable keys edit text. **Esc** returns to **E**.
 - **Enter** in text mode: move to the **next line**, cursor at column 0 (handy for multi-line definitions).
 - Command letters are **upper case** (use Shift). Lowercase command letters are ignored in command mode.
 - **Arrows**, **Home**, **End**, **PgUp**, **PgDn**, **Del**, **Ins**, **Ctrl-S**, and **Ctrl-E** work in **both** command and text modes.
@@ -213,7 +213,7 @@ flowchart TB
 
 | Key | Action |
 |-----|--------|
-| **← → ↑ ↓** | Left, right; up/down **line** (wraps to prev/next block at edges) |
+| **← → ↑ ↓** | Left, right. Up/down **line** (wraps to prev/next block at edges) |
 | **Home** | Start of line |
 | **End** | End of meaningful text on the line |
 | **PgUp** / **PgDn** | Previous / next **block** (line 0) |
@@ -221,7 +221,7 @@ flowchart TB
 | **Ins** | Toggle insert vs overwrite |
 | **0** (no count pending) | Home |
 
-### Command mode — letters (upper case)
+### Command mode: letters (upper case)
 
 | Key | Action |
 |-----|--------|
@@ -233,7 +233,7 @@ flowchart TB
 | **Y** | Copy current line to yank buffer |
 | **P** | Put yank buffer as new line below |
 | **O** | Open blank line below and edit |
-| **U** | Undo (toggle with last snapshot; **U** again can redo) |
+| **U** | Undo (toggle with last snapshot. **U** again can redo) |
 | **S** | Save block to storage |
 | **L** | Save, **load** this block on RUN, return to RUN |
 | **H** | Help for word under cursor (then RUN HELP view) |
@@ -288,26 +288,26 @@ sequenceDiagram
   RUN-->>You: 0      36 ok>_
 ```
 
-1. **Ctrl-E** — open editor on last block/line (often block 1 after setup).
-2. **I** — type your definition; **Esc** when done.
-3. **S** — save to block storage (watch the `*` disappear after a successful save message).
-4. **L** — save, run `n LOAD` on the RUN line, stay in the shell.
+1. **Ctrl-E**: open editor on last block/line (often block 1 after setup).
+2. **I**: type your definition. **Esc** when done.
+3. **S**: save to block storage (watch the `*` disappear after a successful save message).
+4. **L**: save, run `n LOAD` on the RUN line, stay in the shell.
 5. Type your test word and **Enter**.
 
 ### Fix a LOAD error
 
 If **L** or `LOAD` fails, you see **ERR** (e.g. `-13 SQUAR ?`).
 
-1. **H** or **?** — see if the name is wrong or near another word.
-2. **Ctrl-E** — editor opens on the failing line when the system knows where it is.
+1. **H** or **?**: see if the name is wrong or near another word.
+2. **Ctrl-E**: editor opens on the failing line when the system knows where it is.
 3. Fix, **S**, **L** again.
 
 ### Move around a big block
 
-- **↓** / **↑** — lines 0–15 within the block; past the end goes to the next block.
-- **PgDn** / **PgUp** — jump blocks.
-- **W** then type a word — jump to its `: name` definition.
-- **/** then text — search; **N** — find next match.
+- **↓** / **↑**: lines 0–15 within the block. Past the end goes to the next block.
+- **PgDn** / **PgUp**: jump blocks.
+- **W** then type a word: jump to its `: name` definition.
+- **/** then text: search. **N**: find next match.
 
 ### Copy and rearrange lines
 
@@ -318,10 +318,10 @@ If **L** or `LOAD` fails, you see **ERR** (e.g. `-13 SQUAR ?`).
 
 ## Blocks and storage (what you need to know)
 
-- Blocks are numbered **1 … #BLOCKS** (default RAM disk is small; see README).
+- Blocks are numbered **1 … #BLOCKS** (default RAM disk is small. See README).
 - Each block = **16 lines × 64 characters** (classic Forth block screen).
-- **S** / **Ctrl-S** / leaving with **L** persist changes; the `*` on the EDIT line means “this block’s buffer is dirty.”
-- `1 BLOCK … UPDATE` and friends exist for low-level use; the editor handles **UPDATE** for you when you edit.
+- **S** / **Ctrl-S** / leaving with **L** persist changes. The `*` on the EDIT line means “this block’s buffer is dirty.”
+- `1 BLOCK … UPDATE` and friends exist for low-level use. The editor handles **UPDATE** for you when you edit.
 
 ---
 
@@ -350,12 +350,12 @@ From HELP, **Ctrl-E** can open the editor on a located definition (when the syst
 
 | Topic | Tip |
 |-------|-----|
-| **Shift** | Editor commands are **upper case**; movement uses **arrow keys**, not letter keys. |
+| **Shift** | Editor commands are **upper case**. Movement uses **arrow keys**, not letter keys. |
 | **HEX** | In hex, the word `E` is a number. Use `0E` to open the editor from RUN, or **Ctrl-E**. |
-| **Cursor blink** | `0 BLINK-RATE !` for a steady cursor; raise the value on slow CPUs (see README). |
-| **Undo** | **U** restores the block snapshot from before your last edit burst on that line; use it before panicking. |
-| **Line full** | A line cannot grow past 64 characters; insert mode will say **line full**. |
-| **Kernel abort** | A rare hard abort may drop you to the kernel `QUIT`. Type **`FORTH-SHELL`** again; blocks and editor position are usually kept. |
+| **Cursor blink** | `0 BLINK-RATE !` for a steady cursor. Raise the value on slow CPUs (see README). |
+| **Undo** | **U** restores the block snapshot from before your last edit burst on that line. Use it before panicking. |
+| **Line full** | A line cannot grow past 64 characters. Insert mode will say **line full**. |
+| **Kernel abort** | A rare hard abort may drop you to the kernel `QUIT`. Type **`FORTH-SHELL`** again. Blocks and editor position are usually kept. |
 
 ---
 

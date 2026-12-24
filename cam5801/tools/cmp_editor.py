@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 """Compare the Forth line editor with BASIC on the real PC-1500 ROM.
 
 For each case, the Sail PC-1500 emulator runs twice, headless, with

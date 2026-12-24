@@ -1,0 +1,2 @@
+# cycles 200
+: SQ DUP * ; 12 SQ .\n\w\w\w\w

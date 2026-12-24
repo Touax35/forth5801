@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 """ihx2bin.py IMAGE.ihx OUT.bin -- write the contiguous bytes of an Intel HEX
 image as a raw binary, and print its load address and length (for loading the
 PC-1500 image into RAM)."""

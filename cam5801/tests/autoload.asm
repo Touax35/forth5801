@@ -1,3 +1,5 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 ; AUTOLOAD.ASM: source text for camel58pxt (see camel58px.asm):
 ; a length cell, then lines that end with LF.  The \ comment must
 ; end at its line, or SQ would not be defined.  D0 is the stack depth

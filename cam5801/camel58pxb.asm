@@ -1,3 +1,5 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 ; CAMEL58PXB.ASM: camel58px + fake ROM (tests/pcstub.asm), with the simif
 ; port at A000H instead of 8000H, runnable on ucsim
 ; (set hw simif rom 0xA000).  Its kernel (KORG..ENDDICT) is byte for byte

@@ -1,3 +1,5 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 ; Generated from camel80h.azm by tools/azm2asx.py, then edited by hand.
 ;
 ; ===============================================

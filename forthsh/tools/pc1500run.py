@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 """Run the forthsh PC-1500 image on ucsim with cam5801's fake ROM.
 
 Loads IMAGE at 0000H and BOOT at 8000H with the fake ROM of camel58pxb

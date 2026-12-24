@@ -131,7 +131,7 @@ The PC-1500 image needs a **CE-155 8 KB RAM module**, so that RAM runs from 3800
    make pc1500
    ```
    ```
-   camel58pc.bin: load at 0x3800, 6749 bytes (to 0x525C); start with CALL &3800
+   camel58pc.bin: load at 0x3800, 7760 bytes (to 0x564F); start with CALL &3800
    ```
 
 2. **Put `camel58pc.bin` at 3800H** in the machine or in an emulator.
@@ -314,6 +314,20 @@ python3 tests/gen_arith.py > tests/arith.fth
 ```
 
 **Hayes suite.** The suite is used unchanged (`tests/hayes/`). The runner adds `tests/prelude.fth` before it and `tests/core_end.fth` (which prints `#ERRORS`) after it.
+
+### Add a regression case
+
+Put the Forth source in `tests/cases/NAME.fth`. Run `tools/newcase.sh SIM NAME` to write `tests/cases/NAME.expected`. Read that file. It is the oracle. Then `make quick` runs the case.
+
+Every run of `tools/runtests.sh` appends one row per test to `tests/history.csv`. The columns are run id, date, build id, test name, result, instruction count, clocks and image size. Run `tools/history.py diff` to compare the last run with the one before. It lists new failures, fixed tests, changes in instruction count and changes in size.
+
+### Add a case for the real PC-1500 ROM
+
+`make sailtest` runs `tests/sail/NAME.keys` on the real ROM in the Sail emulator, without a window. The keys are typed after `NEW` and `CALL &3800`. The test compares the 26 characters of the LCD at the end with `NAME.expected`. Only the last line of output is on the LCD, so end a case with the line you want to check. Run `tools/sailtest.py --record NAME` to write `NAME.expected`, and read it. A case needs `# cycles N` (millions) on its first line, and enough `\w` at the end for the keys to finish. `make test` runs these cases too. `make quick` does not, because each case takes about a minute.
+
+### Run the PC-1500 cases on the Tang Nano 20K
+
+`make nanotest` (or `tools/sailtest.py --nano [--dir DIR] [case ...]`) types the same cases into the board through `kvm1500d.py` and compares the LCD with the same `.expected` files, which come from Sail. Start `nano.sh` or `kvm1500d.py` first. The board needs a bitstream with `camel58px.bin` in its extended RAM (see "Firmware bitstream with a program in the RAM" in `nano/README.md`). The test presses ALL RESET, so the BASIC program in the board is lost. It types `NEW` and `CALL &0`, and stops with a message when the board shows the BASIC prompt, which means it has no Forth. It runs the cases one after the other, in real time.
 
 ## Use the converter again
 

@@ -2,11 +2,11 @@
 
 **What it is.** A port of Brad Rodriguez's **CamelForth/80 v1.2** (an ANS Forth for the Z80 under CP/M) to the **Sharp LH5801**, the CPU of the Sharp PC-1500.
 
-- It is a direct-threaded Forth with 16-bit big-endian cells: 214 words in the simulator build, 221 in the PC-1500 build.
-- The simulator kernel is 5881 bytes and leaves about 22 KB free for your own definitions. The PC-1500 kernel is 7469 bytes and leaves 2131 bytes with a CE-155.
+- It is a direct-threaded Forth with 16-bit big-endian cells: 216 words in the simulator build, 223 in the PC-1500 build.
+- The simulator kernel is 6009 bytes and leaves about 22 KB free for your own definitions. The PC-1500 kernel is 7760 bytes and leaves 1840 bytes with a CE-155.
 - It is assembled with the project's `sdaslh5801`, using only instructions from the Sharp manual.
 - It runs on the project's `ucsim_lh5801` simulator, with console I/O through the simulator.
-- There is also a PC-1500 build (`make pc1500`): the keyboard and the 26-character LCD are driven through the system ROM (`KEY`, `EMIT`, `TYPE`, `PAGE`, `AT-XY`, `LCD-COL`, `POWER-OFF`, `CARET`, and `SYSCALL` for any other ROM routine), `ACCEPT` is the line editor of BASIC (the same cursor, keys and scrolling), it starts with `CALL &3800` (CE-155 RAM needed), and `BYE` returns to BASIC. It is tested on ucsim against a fake ROM, and runs on the real ROM in the project's Sail PC-1500 emulator (`make sail`); not yet on real hardware.
+- There is also a PC-1500 build (`make pc1500`): the keyboard and the 26-character LCD are driven through the system ROM (`KEY`, `EMIT`, `TYPE`, `PAGE`, `AT-XY`, `LCD-COL`, `POWER-OFF`, `CARET`, and `SYSCALL` for any other ROM routine), `ACCEPT` is the line editor of BASIC (the same cursor, keys and scrolling), it starts with `CALL &3800` (CE-155 RAM needed), and `BYE` returns to BASIC. It is tested on ucsim against a fake ROM, and runs on the real ROM in the project's Sail PC-1500 emulator (`make sail`). Not yet on real hardware.
 
 **Status.**
 
@@ -18,7 +18,7 @@
 
 ## Quick start
 
-You need the project toolchain (`sdaslh5801` and `sdld` in `sdcc-pc1500/sdcc/bin/`, `ucsim_lh5801` in `ucsim5801/build/src/sims/lh5801.src/`, all built; the Makefile has their paths in `AS`, `LD` and `SIM`) and `python3`.
+You need the project toolchain (`sdaslh5801` and `sdld` in `sdcc-pc1500/sdcc/bin/`, `ucsim_lh5801` in `ucsim5801/build/src/sims/lh5801.src/`, all built. The Makefile has their paths in `AS`, `LD` and `SIM`) and `python3`.
 
 ```sh
 cd forth5801/cam5801
@@ -54,4 +54,4 @@ Words are upper case, and input lines are limited to 124 characters.
 
 The original Z80 distribution is kept unchanged in this directory (`camel80*.azm`, `cameltst.azm`, `readme.z80`, `glosshi.txt`, `glosslo.txt`).
 
-CamelForth is Copyright 1994, 1995 Bradford J. Rodriguez and is distributed under the GNU GPL v3 (`copying`); the port is distributed under the same license. The Hayes test files in `tests/hayes/` are (C) 1995 Johns Hopkins University / APL and may be distributed freely with their notice.
+CamelForth is Copyright 1994, 1995 Bradford J. Rodriguez and is distributed under the GNU GPL v3 (`copying`). The port is distributed under the same license. The Hayes test files in `tests/hayes/` are (C) 1995 Johns Hopkins University / APL and may be distributed freely with their notice.

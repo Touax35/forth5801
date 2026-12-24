@@ -1,3 +1,5 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 ; ===============================================
 ; CAMEL58P.ASM: Terminal I/O for the Sharp PC-1500
 ;   keyboard and 26-character LCD, through the

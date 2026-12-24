@@ -1,3 +1,5 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 ; ===============================================
 ; CAMEL58I.ASM: Terminal I/O for the ucsim
 ;   simulator interface (simif) at address SIF.

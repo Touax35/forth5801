@@ -1,3 +1,5 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 ; ===============================================
 ; CamelForth for the Sharp LH5801
 ; CAMELTSW.ASM: primitive testing words (port of

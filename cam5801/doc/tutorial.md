@@ -27,7 +27,7 @@ Check the size:
 make size
 ```
 ```
-5881 bytes (without reset vector)
+6009 bytes (without reset vector)
 ```
 
 The exact number changes as the kernel changes.
@@ -158,7 +158,7 @@ tools/runforth.sh ../../ucsim5801/build/src/sims/lh5801.src/ucsim_lh5801 camel58
 
 Each line is the 26-character display. What you type, its result and `ok` stay visible until you start typing the next line. `PAGE` cleared the display, and `AT-XY` moved to column 10.
 
-`BYE` returns to BASIC; here the fake ROM stands in for BASIC.
+`BYE` returns to BASIC. Here the fake ROM stands in for BASIC.
 
 To try it on the **real ROM**, run `make sail`. It opens the Sail PC-1500 emulator with the kernel already in a CE-155 module. Press ON (F12), then DEL, then type `CALL &3800` and ENTER. See [On the Sail PC-1500 emulator](howto.md#on-the-sail-pc-1500-emulator). To run on a real PC-1500, see [Run Forth on a PC-1500](howto.md#run-forth-on-a-pc-1500).
 

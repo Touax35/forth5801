@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 """Build the forthsh image for the PC-1500 (cam5801 camel58px, Sail --xram).
 
 forthsh is compiled once, at build time, on ucsim: camel58pxb is the
@@ -98,8 +100,9 @@ def symbols(path):
 
 
 def ihx_bytes(path, size):
-    """The first size bytes of an Intel hex image (0 where it has none)."""
-    mem = bytearray(size)
+    """The first size bytes of an Intel hex image (FFH where it has none,
+    as cam5801's ihx2bin.py fills the .bin)."""
+    mem = bytearray(b"\xff" * size)
     for line in path.read_text().splitlines():
         if line.startswith(":") and line[7:9] == "00":
             n, addr = int(line[1:3], 16), int(line[3:7], 16)
@@ -134,19 +137,18 @@ def compile_on_ucsim(ucsim, ihx, text):
 
 
 def check(text, out):
-    """Input lines whose LCD line shows more than the line and "ok".
+    """Input lines that printed something.
 
     The fake ROM prints the LCD ([...]) each time Forth waits after ENTER,
-    so there is one LCD line per input line. A good line ends with "ok"
-    ("k" when the line was full), or, inside a definition, shows the end of
-    the line itself. Anything else is output: here, an error ("word?").
+    so there is one LCD line per input line. As in the RUN mode of BASIC,
+    there is no "ok": a line without output leaves only the ">" prompt, also
+    inside a definition. Anything else is an error ("word?", "ERR-COMP").
     """
     lines = text.splitlines()
     lcds = [l[1:27].rstrip() for l in out.splitlines() if l.startswith("[")]
     if len(lcds) != len(lines):
         return [("(input ended early)", lcds[-1] if lcds else "")]
-    return [(line, lcd) for line, lcd in zip(lines, lcds)
-            if not (lcd.endswith("ok") or lcd == "k" or line.endswith(lcd))]
+    return [(line, lcd) for line, lcd in zip(lines, lcds) if lcd != ">"]
 
 
 def main():

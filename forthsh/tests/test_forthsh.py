@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 """Drive forthsh in the CamelForth model and check the 26-character
 display. Run from the repository root: python -m unittest discover tests"""
 

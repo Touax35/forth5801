@@ -1,0 +1,9 @@
+LH5801 CamelForth v1.2 (2026)
+DECIMAL 
+ok -7 2 / . -7 2 MOD . 7 -2 / . 7 -2 MOD . -4 1 -4 -1 
+ok -7 2 /MOD . . -4 1 
+ok 1000 3 4 */ . 100 7 3 */MOD . . 750 233 1 
+ok -1 S>D 1 FM/MOD . . -1 0 
+ok -1 S>D 1 SM/REM . . -1 0 
+ok 32767 1+ . 65535 65535 UM* U. U. -32768 65534 1 
+ok 

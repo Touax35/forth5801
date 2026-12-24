@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 """Generate tests/arith.fth: seeded random arithmetic checks with results
 computed here (the oracle).  The Forth side prints only failures, then
 'ARITH DONE'.  Regenerate with:  python3 tests/gen_arith.py > tests/arith.fth

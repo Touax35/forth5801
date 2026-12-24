@@ -120,7 +120,7 @@ At run time:
 
 ## Why FIND is in assembly
 
-The v1.2 `FIND` is high-level. For each dictionary entry it calls `S=`, `NFA>LFA`, `@` and more, about 300 instructions per entry. With about 214 kernel words, every lookup cost around 70 000 instructions.
+The v1.2 `FIND` is high-level. For each dictionary entry it calls `S=`, `NFA>LFA`, `@` and more, about 300 instructions per entry. With about 216 kernel words, every lookup cost around 70 000 instructions.
 
 Two things made that a problem here:
 
@@ -202,7 +202,7 @@ These rules are tested on ucsim against a fake ROM (`tests/pcstub.asm`) that imp
 
 ## Strictness
 
-The kernel is assembled with `.lh5801`, so only instructions from the Sharp manual are available. It does not use the V register that the SDCC port relies on, or the VEJ F8–FE extensions, even though the project's ucsim build enables V. The image should therefore run unchanged on real hardware and on the project's HDL models.
+The kernel is assembled with `.lh5801`, so only instructions from the Sharp manual are available. It does not use the V register that the SDCC port relies on, or the VEJ F8–FE extensions, even though the project's ucsim build enables V. The image is therefore expected to run unchanged on real hardware and on the project's HDL models.
 
 ## PC-1500 status and open points
 

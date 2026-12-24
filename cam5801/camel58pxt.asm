@@ -1,3 +1,5 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 ; CAMEL58PXT.ASM: camel58px + fake ROM (tests/pcstub.asm) + a short
 ; source text at AUTOLOAD (tests/autoload.asm), runnable on ucsim:
 ; tests that COLD interprets the text line by line.

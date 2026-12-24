@@ -1,3 +1,5 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 ; CAMEL58PX.ASM: PC-1500 image for a large RAM (the Sail emulator's
 ; extended RAM, --xram: ME0 0000H-3FFFH, 4800H-6FFFH, 8000H-BFFFH, with
 ; the internal 4000H-47FFH).  Kernel and dictionary in 0000H-6FFFH;

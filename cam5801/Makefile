@@ -69,13 +69,21 @@ size: camel58.ihx
 	@python3 -c 'import sys; print(sum(int(l[1:3],16) for l in open(sys.argv[1]) if l.startswith(":")) - 2, "bytes (without reset vector)")' camel58.ihx
 
 # test: full regression (~10 min, ucsim is slow); quick: smoke + sanity + pc1500
-test: camel58.ihx cameltst58.ihx camel58pt.ihx camel58pxt.ihx
+test: camel58.ihx cameltst58.ihx camel58pt.ihx camel58pxt.ihx pc1500
 	@./tools/runtests.sh $(SIM)
 
 quick: camel58.ihx cameltst58.ihx camel58pt.ihx camel58pxt.ihx
 	@QUICK=1 ./tools/runtests.sh $(SIM)
 
+# sailtest -- tests/sail on the real PC-1500 ROM in the Sail emulator (about 2 min)
+sailtest: pc1500
+	@./tools/sailtest.py
+
+# nanotest -- the same cases on the Tang Nano 20K (kvm1500d.py must run, bitstream with camel58px.bin)
+nanotest:
+	@./tools/sailtest.py --nano
+
 clean:
 	rm -rf *.rel *.lst *.sym *.ihx *.bin *.map *.hlr *.rst tests/out
 
-.PHONY: all run console pc1500 pc1500x sail size test quick clean
+.PHONY: all run console pc1500 pc1500x sail sailtest nanotest size test quick clean

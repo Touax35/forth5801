@@ -28,5 +28,7 @@ make sail         # run on the PC-1500 ROM in the emulator. Push ON, then DEL, t
 | Reference | [cam5801/doc/reference.md](cam5801/doc/reference.md) |
 | Design | [cam5801/doc/explanation.md](cam5801/doc/explanation.md) |
 | The shell | [forthsh/README.md](forthsh/README.md) |
+| Project documents (requirements, tests, maintenance) | [doc/project/README.md](doc/project/README.md) |
+| Programs to install | [PREREQUISITES.md](PREREQUISITES.md) |
 
-The licence is GPL-3.0. CamelForth is Copyright 1994, 1995 Bradford J. Rodriguez.
+The licence is GPL-3.0-or-later ([LICENSE](LICENSE)). CamelForth is Copyright 1994, 1995 Bradford J. Rodriguez.
