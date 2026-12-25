@@ -43,8 +43,12 @@ Facts about the LH5801 port of CamelForth/80 v1.2: files, commands, the machine 
 | `tools/runtests.sh` | `SIM`: regression driver |
 | `tools/azm2asx.py` | One-shot Z80MR → ASxxxx converter for threaded code |
 | `tools/ihx2bin.py` | `IMAGE.ihx OUT.bin`: raw binary, and prints the load address |
-| `tests/` | `smoke.expected`, `sanity.fth`/`.expected`, `pc1500.fth`/`.expected`, `autoload.asm`/`.fth`/`.expected`, `pcstub.asm` (fake PC-1500 ROM), `gen_arith.py` → `arith.fth`, `prelude.fth`, `core_end.fth`, and the Hayes files `hayes/tester.fr`, `hayes/core.fr` |
-| `*.azm`, `readme.z80`, `gloss*.txt`, `copying` | The original Z80 distribution, unchanged. The license is GPLv3 |
+| `tools/newcase.sh` | `SIM NAME`: writes `tests/cases/NAME.expected` from the current image |
+| `tools/history.py` | `diff` or `show`: reads `tests/history.csv`, the results of the test runs |
+| `tools/sailtest.py` | Runs `tests/sail/` on the real ROM in the Sail emulator, or on the Tang Nano 20K with `--nano` |
+| `tools/cmp_editor.py` | Compares `ACCEPT` with the line editor of BASIC on the real ROM in the Sail emulator |
+| `tests/` | `smoke.expected`, `sanity.fth`/`.expected`, `pc1500.fth`/`.expected`, `autoload.asm`/`.fth`/`.expected`, `pcstub.asm` (fake PC-1500 ROM), `gen_arith.py` → `arith.fth`, `prelude.fth`, `core_end.fth`, `cases/` (one regression case per file), `sail/` (cases for the real ROM), and the Hayes files `hayes/tester.fr`, `hayes/core.fr` |
+| `*.azm`, `readme.z80`, `gloss*.txt`, `copying` | The original Z80 distribution, unchanged. The license is GPL version 3 or later |
 
 ## Make targets and variables
 
@@ -57,8 +61,10 @@ Facts about the LH5801 port of CamelForth/80 v1.2: files, commands, the machine 
 | `make pc1500x` | Build `camel58px.bin` (load at 0000H, `CALL &0`) and `camel58pxb.ihx` |
 | `make sail` | Build the PC-1500 image and run it on the real ROM in the Sail emulator (`sail5801`, `make run CE155=1 LOAD=0x3800,camel58pc.bin`) |
 | `make size` | Kernel size in bytes |
-| `make quick` | Smoke, sanity, pc1500 and autoload tests |
-| `make test` | All tests |
+| `make quick` | Smoke, sanity, pc1500 and autoload tests, and the cases of `tests/cases/` |
+| `make test` | All of `quick`, then the `tests/sail/`, arith and core tests. Needs the Sail emulator |
+| `make sailtest` | The cases of `tests/sail/` on the real ROM in the Sail emulator |
+| `make nanotest` | The same cases on the Tang Nano 20K board |
 | `make clean` | Remove build products and `tests/out/` |
 
 | Variable | Used by | Default | Meaning |
@@ -66,7 +72,7 @@ Facts about the LH5801 port of CamelForth/80 v1.2: files, commands, the machine 
 | `IN` | `run` | `/dev/null` | Forth input file |
 | `TIMEOUT` | `runforth.sh` | 60 | Seconds before a run is killed and `*** TIMEOUT` is printed |
 | `CONSOLE_TTY` | `console.sh` | `/dev/tty` | Input device or FIFO for the console |
-| `QUICK` | `runtests.sh` | 0 | When 1, skip the arith and core tests |
+| `QUICK` | `runtests.sh` | 0 | When 1, skip the sail, arith and core tests |
 
 Assembly-time symbols, defined before `.include "camel58.asm"`:
 
@@ -91,7 +97,7 @@ Assembly-time symbols, defined before `.include "camel58.asm"`:
 | `camel58pc.ihx` / `.bin` | `camel58pc.asm` | `CALL &3800` from BASIC | Keyboard: `KEY` waits. `BYE` returns to BASIC |
 | `camel58pt.ihx` | `camel58pt.asm` | Fake BASIC `CALL` in `tests/pcstub.asm` | The stub stops the simulator |
 
-All three are Intel HEX with the reset vector at `0xFFFE`. The instruction set is the strict Sharp manual (`.lh5801`): no V register and no VEJ F8–FE.
+The `.ihx` files are Intel HEX. The images that run on ucsim have the reset vector at `0xFFFE`. `camel58pc` has none, because BASIC starts it. The instruction set is the strict Sharp manual (`.lh5801`): no V register and no VEJ F8–FE.
 
 ## Registers
 
@@ -254,8 +260,8 @@ The input file is set with `set hw simif fin "path"`. `KEY` returns LF (0x0A) as
 - `EMIT` keeps its own column `COL` (0–26), because the ROM cursor wraps to 0 after column 26, where it looks the same as an empty line.
 - Program output never clears the line. After `CR` (which only sets a pending flag), output continues after one space.
 - `ACCEPT` is the line editor of BASIC (see [the PC-1500 line editor](pc1500-editor.md)). The cursor, the keys, the 80-character limit and the scrolling of a long line are the same as in BASIC.
-- The first character you type after program output clears the line. So your input line, its result and `ok` stay on the LCD until you start typing the next line. ◀ or ▶ as the first key brings back the last line, as in BASIC.
-- After ENTER, the output goes on after the line if the LCD shows all of it. If the line is longer than the LCD, the output starts on a blank line.
+- The first character you type after program output clears the line. So the result of a line stays on the LCD until you start typing the next line. There is no `ok`: a line without output shows the `>` prompt. ◀ or ▶ as the first key brings back the last line, as in BASIC.
+- ENTER clears the LCD, so the output of a line always starts at column 0.
 - When output fills the line, Forth waits for any key if **`MORE`** is non-zero (the default), then clears the line. Use `0 MORE !` to turn the pause off.
 - `KEY` shows `_` at the next column if **`CARET`** is non-zero (the default), but only while the line holds no program output, for example after `PAGE`. After output the next key clears the line, so `KEY` shows no cursor. BASIC shows none there either.
 - The banner is `CamelForth/5801 v1.2`, which fits in 26 characters.
@@ -325,9 +331,11 @@ v1.2 does not define these, and neither does the port: `\`, `.(`, `TRUE`, `FALSE
 |---|---|---|
 | autoload | `camel58pxt.ihx` on `tests/autoload.fth`: `COLD` interprets the text of `tests/autoload.asm` line by line (a `\` comment ends at its line. Each line sees the data stack as it was before `EVAL-LINES`) | Output = `tests/autoload.expected` |
 | pc1500 | `camel58pt.ihx` on `tests/pc1500.fth`: the PC-1500 I/O layer on a fake ROM, which prints the LCD line each time Forth waits after ENTER. Covers `ACCEPT` through the key hook (on a stand-in for the BASIC loop: characters, ◀ and ▶, no scrolling), line clearing, the "more" pause, control-key codes from `KEY` (CL, ↓, RCL), `KEY?`, `MORE`, `CARET`, and `BYE` back to the fake BASIC | Output = `tests/pc1500.expected` |
+| cases | `camel58.ihx` on each `tests/cases/NAME.fth` | Output = `tests/cases/NAME.expected` |
+| sail | `camel58pc.bin` on the real ROM in the Sail emulator, with the keys of `tests/sail/NAME.keys` | LCD line = `tests/sail/NAME.expected` |
 | smoke | `cameltst58.ihx`. A hand-written thread, no text interpreter: nesting, `lit`, stack ops, arithmetic, UM*, UM/MOD, compares, DO/LOOP, memory dump | Output = `tests/smoke.expected` |
 | sanity | `tests/sanity.fth`: about 40 lines covering primitives, control flow (including two WHILEs), defining words, DOES>, strings, overlapping CMOVE/CMOVE>/MOVE, FILL, `ABORT"`, an undefined word | Output = `tests/sanity.expected` |
-| arith | `prelude` + `arith.fth`: about 1000 seeded random checks against Python. Covers UM*, UM/MOD, M*, SM/REM, FM/MOD, `*/MOD`, `/`, MOD, `+ - *`, LSHIFT, RSHIFT, `2/`, NEGATE, `< U< =` | `ARITH DONE, FAILURES: 0` |
+| arith | `prelude` + `arith.fth`: 756 seeded random checks against Python. Covers UM*, UM/MOD, M*, SM/REM, FM/MOD, `*/MOD`, `/`, MOD, `+ - *`, LSHIFT, RSHIFT, `2/`, NEGATE, `< U< =` | `ARITH DONE, FAILURES: 0` |
 | core | `prelude` + Hayes `tester.fr` + `core.fr` (v1.2) + `core_end.fth` | `End of Core word set tests` and `#ERRORS: 0` |
 
 All of them pass. The `ACCEPT` test inside `core.fr` reads an empty line from the file.

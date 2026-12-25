@@ -649,8 +649,8 @@ KEY:	ANI	(CURSF),#0x7E	; no ROM blink cursor
 ; draws it with the cursor and the scroll window.
 ; On ENTER, KHOOK does not go back: it takes the
 ; line from 7BB0H, clears the LCD and returns to
-; Forth.  So the output of the line ("ok", or the
-; results and "ok") starts on a blank LCD.
+; Forth.  So the output of the line starts on a
+; blank LCD.
 ; After output, the loop starts in the mode BASIC
 ; has after it shows a result (7880H = 20H): the LCD
 ; keeps the output, the first character starts a new

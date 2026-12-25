@@ -149,14 +149,14 @@ printf '1 2 + .\n: SQUARE DUP * ;\n7 SQUARE .\nPAGE 10 0 AT-XY 42 EMIT\nBYE\n' >
 tools/runforth.sh ../../ucsim5801/build/src/sims/lh5801.src/ucsim_lh5801 camel58pt.ihx lcd.txt
 ```
 ```
-[1 2 + . 3 ok              ]
-[: SQUARE DUP * ; ok       ]
-[7 SQUARE . 49 ok          ]
-[          * ok            ]
+[3                         ]
+[>                         ]
+[49                        ]
+[          *               ]
 [back in BASIC]
 ```
 
-Each line is the 26-character display. What you type, its result and `ok` stay visible until you start typing the next line. `PAGE` cleared the display, and `AT-XY` moved to column 10.
+Each line is the 26-character display. ENTER clears the line that you typed, and its result stays visible until you start typing the next line. There is no `ok`. A line without output, such as the definition of `SQUARE`, shows the `>` prompt. `PAGE` cleared the display, and `AT-XY` moved to column 10.
 
 `BYE` returns to BASIC. Here the fake ROM stands in for BASIC.
 
@@ -173,9 +173,15 @@ make quick
 PASS  smoke
 PASS  sanity
 PASS  pc1500 (LCD/keyboard on fake ROM)
+PASS  autoload (source text at COLD)
+PASS  case defining
+PASS  case divide
+PASS  case loops
+PASS  case stack
+PASS  case strings
 ```
 
-The full suite takes about 10 minutes, because the simulator is slow:
+The full suite takes about 10 minutes, because the simulator is slow. It also needs the Sail emulator (`make build` in `sail5801`) and the PC-1500 ROM:
 
 ```sh
 make test
@@ -184,6 +190,16 @@ make test
 PASS  smoke
 PASS  sanity
 PASS  pc1500 (LCD/keyboard on fake ROM)
+PASS  autoload (source text at COLD)
+PASS  case defining
+PASS  case divide
+PASS  case loops
+PASS  case stack
+PASS  case strings
+PASS  sail add
+PASS  sail emit
+PASS  sail sq
+PASS  sail typed
 PASS  arith
 PASS  core (Hayes)
 ```

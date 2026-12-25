@@ -1,5 +1,5 @@
 \ PC-1500 keyboard and LCD on cam5801 -- load right after constants.fs
-\ (tools/packsrc.py does; the PC build does not load this file).
+\ (tools/pc1500img.py does; the PC build does not load this file).
 \ cam5801 KEY returns every code of the ROM key scan (manual 4-4, key code
 \ chart). SHIFT (01H) and the next key arrive separately: the KEY below reads
 \ them as a pair. SHIFT and a key with a shifted legend gives that character

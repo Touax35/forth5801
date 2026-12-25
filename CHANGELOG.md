@@ -21,3 +21,8 @@ This is the first release. There is no tag yet.
 - One file for each case in `cam5801/tests/cases/`, and cases on the real ROM in `tests/sail/`.
 - `make test` fails when the Sail emulator is not built. Before, it skipped those cases.
 - Run history with `tools/history.py`.
+
+### Documents
+
+- Say that the build tools are not public yet.
+- Corrected the PC-1500 display after ENTER, the memory map example, two tips of the shell guide and the lists of tests and tools.
