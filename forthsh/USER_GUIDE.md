@@ -57,7 +57,7 @@ You land on the **RUN** line. To leave the shell and return to the raw kernel pr
 EXIT-SHELL
 ```
 
-(Type that on the RUN line, or define it and run it from the kernel before entering the shell.)
+(Type that on the RUN line.)
 
 ---
 
@@ -351,8 +351,8 @@ From HELP, **Ctrl-E** can open the editor on a located definition (when the syst
 | Topic | Tip |
 |-------|-----|
 | **Shift** | Editor commands are **upper case**. Movement uses **arrow keys**, not letter keys. |
-| **HEX** | In hex, the word `E` is a number. Use `0E` to open the editor from RUN, or **Ctrl-E**. |
-| **Cursor blink** | `0 BLINK-RATE !` for a steady cursor. Raise the value on slow CPUs (see README). |
+| **HEX** | In hex, `E` still opens the editor. Type `0E` for the number. |
+| **Cursor blink** | `0 BLINK-RATE !` for a steady cursor. The value is the number of `KEY?` polls per blink phase, so lower it on slow CPUs (see README). |
 | **Undo** | **U** restores the block snapshot from before your last edit burst on that line. Use it before panicking. |
 | **Line full** | A line cannot grow past 64 characters. Insert mode will say **line full**. |
 | **Kernel abort** | A rare hard abort may drop you to the kernel `QUIT`. Type **`FORTH-SHELL`** again. Blocks and editor position are usually kept. |

@@ -2,6 +2,8 @@
 
 The repositories of the workspace must be side by side.
 
+`sdcc-pc1500`, `ucsim5801`, `sail5801` and `lhconf` are not public yet. Without access to them, you can read the sources and run the unit tests of the shell (`python3 -m unittest discover tests` in `forthsh`, Python 3 only), but you cannot build or run the Forth system.
+
 | Program | Needed for | Tested version |
 |---|---|---|
 | `sdaslh5801`, `sdld` (from `sdcc-pc1500`) | Every build | the workspace copy |

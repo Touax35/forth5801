@@ -11,7 +11,7 @@
 **Status.**
 
 - It passes the Hayes ANS core-word test suite with 0 errors.
-- It passes about 1000 randomized arithmetic checks against a Python oracle.
+- It passes 756 randomized arithmetic checks against a Python oracle.
 - The PC-1500 keyboard and display layer passes its tests on a fake ROM that follows the manual's routine contracts.
 - It runs on the real PC-1500 ROM in the project's Sail emulator (`make sail`): `CALL &3800`, words, `BYE` back to BASIC.
 - It has not run on PockEmul or a real PC-1500 yet.
@@ -27,8 +27,8 @@ make console            # interactive Forth in your terminal; type BYE to leave
 make run IN=prog.fth    # run a Forth file and print the transcript
 make pc1500             # PC-1500 image: camel58pc.bin, load at 3800H, CALL &3800
 make sail               # PC-1500 image on the real ROM in the Sail emulator (CE-155)
-make quick              # smoke + sanity + PC-1500 I/O tests (~30 s)
-make test               # full suite incl. Hayes core tests (~10 min)
+make quick              # smoke, sanity, PC-1500 I/O, autoload and case tests (~30 s)
+make test               # full suite incl. Sail and Hayes core tests (~10 min)
 ```
 
 ```
@@ -54,4 +54,4 @@ Words are upper case, and input lines are limited to 124 characters.
 
 The original Z80 distribution is kept unchanged in this directory (`camel80*.azm`, `cameltst.azm`, `readme.z80`, `glosshi.txt`, `glosslo.txt`).
 
-CamelForth is Copyright 1994, 1995 Bradford J. Rodriguez and is distributed under the GNU GPL v3 (`copying`). The port is distributed under the same license. The Hayes test files in `tests/hayes/` are (C) 1995 Johns Hopkins University / APL and may be distributed freely with their notice.
+CamelForth is Copyright 1994, 1995 Bradford J. Rodriguez and is distributed under the GNU GPL, version 3 or later (`copying`). The port is distributed under the same license. The Hayes test files in `tests/hayes/` are (C) 1995 Johns Hopkins University / APL and may be distributed freely with their notice.

@@ -7,7 +7,7 @@ Forth for the Sharp LH5801, the CPU of the Sharp PC-1500.
 | `cam5801` | CamelForth 1.2 ported to the LH5801. It runs in the `ucsim_lh5801` simulator and on the PC-1500 ROM in the Sail emulator. |
 | `forthsh` | A shell for Forth programs, with Python tests |
 
-The two directories use the tools of the sibling repositories: `sdcc-pc1500` (assembler and linker), `ucsim5801` (simulator) and `sail5801` (the PC-1500 emulator). Keep all repositories side by side. See [../docs/install.md](../docs/install.md).
+The two directories use the tools of the sibling repositories: `sdcc-pc1500` (assembler and linker), `ucsim5801` (simulator) and `sail5801` (the PC-1500 emulator). Keep all repositories side by side. These three repositories are not public yet, so you cannot build `forth5801` without access to them. See [PREREQUISITES.md](PREREQUISITES.md).
 
 ## Quick start
 

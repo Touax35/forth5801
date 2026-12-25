@@ -219,10 +219,12 @@ On ucsim, the fake ROM in `tests/pcstub.asm` implements only the routines the ke
 
 ```asm
 ; camel58big.asm
-EM	=	0xC000
+EM	=	0x8000
 KORG	=	0x0100
 	.include "camel58.asm"
 ```
+
+This moves the kernel down to 0100H and gives 3840 more bytes to the dictionary. `EM` stays at 8000H because the simif cell is there.
 
 Then add a rule to the Makefile, or assemble by hand:
 
@@ -281,8 +283,8 @@ If the run stops on `Invalid instruction`, NEXT jumped to something that is not 
 
 | Command | What it runs | Time |
 |---|---|---|
-| `make quick` | smoke, sanity and pc1500 | ~30 s |
-| `make test` | smoke, sanity, pc1500, arith and Hayes core | ~10 min |
+| `make quick` | smoke, sanity, pc1500, autoload and the cases of `tests/cases/` | ~30 s |
+| `make test` | all of `quick`, the cases of `tests/sail/`, arith and Hayes core. It fails when the Sail emulator is not built | ~10 min |
 
 Outputs land in `tests/out/` (`*.out` and `*.diff`).
 
@@ -297,7 +299,7 @@ TIMEOUT=300 tools/runforth.sh ../../ucsim5801/build/src/sims/lh5801.src/ucsim_lh
 **PC-1500 I/O test.** `tests/pc1500.fth` is fed to `camel58pt.ihx`, the PC-1500 image with the fake ROM. Each `[…]` line is the LCD line when Forth waits after ENTER. `{gfx …}` and `{power off}` mark calls to `LCD-COL` and `POWER-OFF`.
 
 - Every "more" pause consumes one key from the file. Put a filler line such as `~` after output that overflows the LCD, or set `0 MORE !` first.
-- An input line that the LCD cannot show in full is cleared after ENTER, and its output starts on a blank line.
+- ENTER clears the LCD, so the `[…]` line shows only the output, or `>` when there is none.
 
 Refresh the golden file after reviewing the output:
 
