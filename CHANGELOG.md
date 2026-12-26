@@ -10,6 +10,7 @@ This is the first release. There is no tag yet.
 - On the PC-1500, `ACCEPT` is the line editor of BASIC. There is no `ok`: the output of a line stays on the LCD until you type the next one.
 - `EXITKEYS`, `ENDKEY` and `RESULT` let a program end `ACCEPT` with other keys than ENTER, and tell it where the result starts on the LCD.
 - Each line of output stays on the LCD until ENTER when more output follows, as with `PRINT` in BASIC. Before, lines were joined with a space, and only a full line waited, for any key. `0 MORE !` turns the waiting off.
+- ON stops a program whose output waits for ENTER. `ONBREAK` holds the word that runs then, `BREAK` by default.
 - `LCD-LINE` gives the text of the LCD line.
 - Errors `ERR-COMP` (a compiling word outside a definition) and `ERR-EMTY` (empty stack).
 

@@ -536,6 +536,7 @@ CREATE PR-STR  2 CELLS ALLOT
  -2 CONSTANT E-ABORTQ
  -4 CONSTANT E-UNDERFLOW
 -13 CONSTANT E-UNDEFINED
+-28 CONSTANT E-BREAK           \ ON while output waits for ENTER
 -256 CONSTANT E-NEST            \ LOAD nested deeper than LOAD-MAX
 
 VARIABLE SH-ACTIVE   0 SH-ACTIVE !
@@ -543,6 +544,7 @@ VARIABLE SH-STATE    0 SH-STATE !    \ 0 = RUN, 1 = ERR, 2 = HELP
 VARIABLE SH-REQ      0 SH-REQ !      \ 1 = open the editor
 VARIABLE SH-EXIT     0 SH-EXIT !
 VARIABLE SH-ERR      0 SH-ERR !
+VARIABLE SH-ONBREAK  0 SH-ONBREAK !  \ the ONBREAK of the kernel
 VARIABLE SH-HELPREQ  0 SH-HELPREQ !
 CREATE SH-ERRWORD  32 ALLOT     0 SH-ERRWORD C!
 CREATE ABORT-MSG  2 CELLS ALLOT  0 0 ABORT-MSG 2!
@@ -629,7 +631,8 @@ VARIABLE LOAD-DEPTH  0 LOAD-DEPTH !
   ?DUP IF >R 2DROP R> SH-FAILED THEN
   SH-HELPREQ @ SH-STATE @ 0= AND IF 2 SH-STATE ! THEN
   \ the display goes to an error, help or the editor: show the output first
-  OUT-LEN @ IF SH-STATE @ SH-REQ @ OR IF OUT-HOLD THEN THEN ;
+  \ (ON ends this wait as ENTER does)
+  OUT-LEN @ IF SH-STATE @ SH-REQ @ OR IF ['] OUT-HOLD CATCH DROP THEN THEN ;
 
 \ HELP: the definition line in the blocks, else what the dictionary knows
 CREATE HELP-BUF  20 ALLOT
@@ -725,6 +728,7 @@ CREATE ERR-EXITS  3 C, K-CTRL-E C, K-TAB C, CHAR H C,
   DUP E-ABORTQ    = IF DROP ABORT-MSG 2@ EXIT THEN
   DUP E-ABORT     = IF DROP S" abort" EXIT THEN
   DUP E-BLOCK     = IF DROP S" block?" EXIT THEN
+  DUP E-BREAK     = IF DROP S" break" EXIT THEN
   DUP E-NEST      = IF DROP S" load nesting" EXIT THEN
   DROP S" error" ;
 
@@ -814,16 +818,19 @@ CREATE ERR-EXITS  3 C, K-CTRL-E C, K-TAB C, CHAR H C,
 
 VARIABLE SH-RP  0 SH-RP !        \ RP@ at entry; deeper means nested
 
+: SH-BREAK ( -- )  E-BREAK THROW ;
+
 : FORTH-SHELL ( -- )             \ also restarts after a kernel ABORT
   SH-ACTIVE @ IF RP@ SH-RP @ U< IF EXIT THEN THEN
   RP@ SH-RP !  0 HANDLER !  0 LOAD-DEPTH !  0 STATE !
   -1 SH-ACTIVE !  0 SH-EXIT !  0 SH-STATE !  0 SH-REQ !
   0 RUN-LEN !  0 RUN-PICK !  OUT-CLEAR
+  ONBREAK @ SH-ONBREAK !  ['] SH-BREAK ONBREAK !
   BEGIN
     ['] SH-STEP CATCH
     ?DUP IF 0 ERR-BLK !  0 SH-ERRWORD C!  SH-FAILED THEN
   SH-EXIT @ UNTIL
-  0 SH-ACTIVE ! ;
+  SH-ONBREAK @ ONBREAK !  0 SH-ACTIVE ! ;
 \ Load last. These names shadow kernel words for code compiled from
 \ here on. The kernel . and U. ABORT on an empty stack, which would leave
 \ the shell. Here, SH-WORD reports it.

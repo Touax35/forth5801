@@ -27,6 +27,7 @@
 ;   - When the line is full, output that is NOT the
 ;     echo of a key waits for ENTER too.  0 MORE !
 ;     turns both waits off, as WAIT 0 in BASIC.
+;     ON stops the program that waits (ONBREAK).
 ;   - KEY uses "key scan II" (E243H), which waits for
 ;     a key; codes are ASCII except the control keys,
 ;     see KEY.
@@ -120,10 +121,15 @@ HOLDLN:	LDA	(MOREF)
 1$:	ROMCALL	R_KEYWAIT
 	CPI	A,#0x0D
 	BZS	2$
-	CPI	A,#0x0E		; ON: reset PB7, or key scan II
-	BZR	1$		;  gives 0EH for ever (see KEY)
-	ANI	#(0xF00B),#0xFD
-	BCH	1$
+	CPI	A,#0x0E		; ON: stop the program
+	BZR	1$
+	ANI	#(0xF00B),#0xFD	; reset PB7 (see KEY)
+	SJP	CLRLINE
+	LDA	(BRKXT)		; run the word in ONBREAK.  It does
+	STA	XH		;  not return: the return addresses
+	LDA	(BRKXT+1)	;  on S go when it resets RP
+	STA	XL
+	STX	P
 2$:	SJP	CLRLINE
 	RTN
 
@@ -530,6 +536,29 @@ SCT:	.db	0
 SCX:	.dw	0
 SCY:	.dw	0
 SCU:	.dw	0
+
+;Z BREAK    i*x --      R: j*x --  show BREAK and
+;Z                     return to the keyboard, as
+;Z                     ON does in BASIC
+	HEAD	0
+	.db	5
+	.ascii	"BREAK"
+BREAK:	SJP	DOCOLON
+	.dw	LIT,-1,XSQUOTE
+	.db	5
+	.ascii	"BREAK"
+	.dw	QABORT,EXIT
+
+;Z ONBREAK  -- a-addr   the xt that runs when ON
+;Z                     stops output that waits for
+;Z                     ENTER
+; The word must not return (BREAK, or one that
+; THROWs).  QUIT sets it to BREAK.
+	HEAD	0
+	.db	7
+	.ascii	"ONBREAK"
+ONBREAK: SJP	DOVAR
+BRKXT:	.dw	BREAK
 
 ;Z LCD-LINE  -- c-addr u  the text of the LCD line,
 ;Z                     up to the current column

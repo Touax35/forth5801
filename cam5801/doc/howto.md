@@ -131,7 +131,7 @@ The PC-1500 image needs a **CE-155 8 KB RAM module**, so that RAM runs from 3800
    make pc1500
    ```
    ```
-   camel58pc.bin: load at 0x3800, 7941 bytes (to 0x5704); start with CALL &3800
+   camel58pc.bin: load at 0x3800, 8005 bytes (to 0x5744); start with CALL &3800
    ```
 
 2. **Put `camel58pc.bin` at 3800H** in the machine or in an emulator.
@@ -147,7 +147,7 @@ The PC-1500 image needs a **CE-155 8 KB RAM module**, so that RAM runs from 3800
    - The line editor is the one of BASIC: ◀ and ▶ move the cursor, a key typed on a character replaces it, INS and DEL (SHIFT ▶ and SHIFT ◀) insert and delete, CL clears the line. A line can have 80 characters, and the LCD scrolls over it.
    - ◀ or ▶ as the first key brings back the last line, to change it and run it again.
    - ↑, ↓, OFF, F1–F6, RCL, DEF and MODE do nothing while you type a line. A program gets them from `KEY`.
-   - As with `PRINT` in BASIC, each line of output stays on the LCD until you press ENTER, when more output follows. `: T ." ONE" CR ." TWO" ; T` shows `ONE`, then `TWO` after ENTER. Output that fills the LCD waits too. `0 MORE !` turns the waiting off, as `WAIT 0` does in BASIC, and `1 MORE !` turns it on again. Only the last line then stays, so use it when you do not need to read the output.
+   - As with `PRINT` in BASIC, each line of output stays on the LCD until you press ENTER, when more output follows. `: T ." ONE" CR ." TWO" ; T` shows `ONE`, then `TWO` after ENTER. Output that fills the LCD waits too. ON stops a program that waits: the LCD shows `BREAK`, and the stack is empty, as after an error. `0 MORE !` turns the waiting off, as `WAIT 0` does in BASIC, and `1 MORE !` turns it on again. Only the last line then stays, so use it when you do not need to read the output.
    - Words are upper case.
 5. **Leave** with `BYE`, which returns to BASIC.
 

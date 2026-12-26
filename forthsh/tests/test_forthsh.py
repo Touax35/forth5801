@@ -14,7 +14,7 @@ from camelsim import Abort, Stop, load_forthsh  # noqa: E402
 
 KEYS = {"UP": 128, "DOWN": 129, "LEFT": 130, "RIGHT": 131, "HOME": 132,
         "END": 133, "PGUP": 134, "PGDN": 135, "DEL": 136, "INS": 137,
-        "ENTER": 13, "ESC": 27, "CLEAR": 27, "BS": 8, "TAB": 9, "^E": 5, "^S": 19}
+        "ENTER": 13, "ESC": 27, "CLEAR": 27, "BS": 8, "ON": 14, "TAB": 9, "^E": 5, "^S": 19}
 
 
 def keys(*parts):
@@ -284,6 +284,24 @@ class TestRun(ShellTest):
         self.assertEqual(d.rstrip(), "SECOND")
         d = self.s.shell("ENTER")
         self.assertEqual(d.rstrip(), "0       THIRD")
+
+    def test_on_stops_a_program_that_waits(self):
+        self.s.shell(': T 5 ." ONE" CR ." TWO" CR 6 ;', "ENTER", "1 2", "ENTER")
+        d = self.s.shell("T", "ENTER", "ON")
+        self.assertEqual(d.rstrip(), " -28 T break")
+        self.assertEqual(self.s.stack(), [1, 2])
+        d = self.s.shell("+ .", "ENTER")
+        self.assertEqual(d.rstrip(), "0       3")
+
+    def test_on_does_not_hide_an_error(self):
+        d = self.s.shell("7 . NOPE", "ENTER", "ON")
+        self.assertEqual(d.rstrip(), " -13 NOPE ?")
+
+    def test_exit_shell_gives_on_back_to_the_kernel(self):
+        self.s.shell("EXIT-SHELL", "ENTER")
+        self.s.thread.join(5)
+        self.s.forth("ONBREAK @ ' BREAK =")
+        self.assertEqual(self.s.stack(), [-1])
 
     def test_full_line_waits_for_enter(self):
         d = self.s.shell(": L 14 0 DO I . LOOP ; L", "ENTER")

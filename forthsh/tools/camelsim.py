@@ -33,6 +33,10 @@ class Abort(Exception):
     """Kernel ABORT: back to QUIT."""
 
 
+class Break(Exception):
+    """ON while output waits: run the word in ONBREAK."""
+
+
 class Stop(Exception):
     """The key script is exhausted."""
 
@@ -152,13 +156,19 @@ class Forth:
         else:
             raise Abort(f"bad code field at {xt:04X}")
 
+    def step(self, xt):
+        try:
+            self.do_xt(xt)
+        except Break:
+            self.do_xt(self.get(self.onbreak))
+
     def run(self, xt):
         saved, self.ip = self.ip, 0
-        self.do_xt(xt)
+        self.step(xt)
         while self.ip:
             x = self.get(self.ip)
             self.ip += 2
-            self.do_xt(x)
+            self.step(x)
         self.ip = saved
 
     # parsing ---------------------------------------------------------------
@@ -250,8 +260,10 @@ class Forth:
     # waits for ENTER (unless MORE is 0) and clears the display.
     def hold(self):
         if self.get(self.more):
-            while self.key() != self.ENTER:
-                pass
+            while (k := self.key()) != self.ENTER:
+                if k == self.ON:
+                    self.page()
+                    raise Break
         self.page()
 
     def page(self):
@@ -297,7 +309,8 @@ class Forth:
     # The line editor of cam5801's ACCEPT, which is that of the PC-1500 ROM
     # (cam5801/doc/pc1500-editor.md), with the key codes of constants.fs.
     # The cursor blinks on a character on the PC-1500. Here it is a block.
-    LEFT, RIGHT, DEL, INS, CL, ENTER = 130, 131, 136, 137, 27, 13
+    LEFT, RIGHT, DEL, INS, CL, ENTER, ON = (
+        130, 131, 136, 137, 27, 13, 14)
 
     def show_edit(self, line, cur):
         cells = line + "_" if cur == len(line) else (
@@ -673,6 +686,12 @@ class Forth:
             setattr(self, name.lower(), self.header(name, DOVAR) + 2)
             self.comma(0)
         P("ACCEPT", accept)
+        def brk():
+            raise Abort("BREAK")
+
+        P("BREAK", brk)
+        self.onbreak = self.header("ONBREAK", DOVAR) + 2
+        self.comma(self.xt["BREAK"])
         self.more = self.header("MORE", DOVAR) + 2
         self.comma(0xFFFF)
         self.outbuf = self.here

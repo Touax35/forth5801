@@ -43,7 +43,8 @@ storage is attached.
 
 forthsh uses only these kernel words for I/O:
 
-- **Output** (`EMIT`, `TYPE`, `CR`, `PAGE`, `AT-XY`, `LCD-LINE`, `MORE`): the
+- **Output** (`EMIT`, `TYPE`, `CR`, `PAGE`, `AT-XY`, `LCD-LINE`, `MORE`,
+  `ONBREAK`): the
   one-line display of cam5801 on the PC-1500. Each refresh is `0 0 AT-XY`
   followed by exactly 26 characters, which must not wait or scroll. Output
   of a program waits for ENTER before a new line (see
@@ -108,7 +109,8 @@ Step-by-step usage: [USER_GUIDE.md: RUN line](USER_GUIDE.md#run-line-type-run-se
   item right-justified in 6 characters (`######` if it doesn't fit).
 - Program output shows on the whole display while the program runs. As with
   `PRINT` in BASIC, each line stays until ENTER when more output follows.
-  `0 MORE !` turns the waiting off.
+  `0 MORE !` turns the waiting off. ON stops the program (error -28), and
+  the stack is as it was before the line.
 - The last line of the output then shows from column 8, after the stack. If
   it is longer than 18 characters, it has the whole display, and F5 shows
   the stack instead.
