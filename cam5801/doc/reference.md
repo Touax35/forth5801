@@ -252,7 +252,7 @@ The input file is set with `set hw simif fin "path"`. `KEY` returns LF (0x0A) as
 | DEL (SHIFT ◀) | 1DH | In `ACCEPT`: delete the character at the cursor |
 | CL | 18H | In `ACCEPT`: clear the line |
 | ON | 0EH | `KEY` first clears PB7 of `#F00BH` (LH5810 IF register, ME1). Otherwise key scan II would keep returning 0EH. `ACCEPT` gives it to the ROM, as BASIC does |
-| SHIFT 01, SML 02 | as listed | `ACCEPT` gives them to the ROM |
+| SHIFT 01, SML 02 | as listed | `ACCEPT` gives them to the ROM. A program that reads `KEY` gets 01H for SHIFT, then the next key, and must handle the pair, as `forthsh/src/pc1500.fs` does |
 | ↑ 0A, ↓ 0B, OFF 0F, F1–F6 11–16, RCL 19, DEF 1B, MODE 1F | as listed | `KEY` returns them. `ACCEPT` ignores them, because in BASIC they start BASIC actions |
 
 **The LCD as a one-line terminal:**
