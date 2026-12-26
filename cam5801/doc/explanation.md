@@ -216,7 +216,7 @@ The PC-1500 build reuses the register model, the threading and every high-level 
 Checked on the real system ROM, in the Sail PC-1500 emulator (`make sail`):
 
 - **Start, use and exit.** The cold start of BASIC (`NEW0?`, then DEL) leaves the kernel preloaded at 3800H intact. `CALL &3800` shows the banner, words run, `BYE` returns to BASIC, and `CALL &3800` enters again.
-- **Shifted characters.** "Key scan II" returns `:` and `;` (SHIFT then the key) directly: `: SQ DUP * ;` defines a word.
+- **Shifted characters.** `:` and `;` (SHIFT then the key) work in a typed line: `: SQ DUP * ;` defines a word. For `KEY`, see SHIFT in the [key codes](reference.md#pc-1500-keyboard-and-display).
 - **Line editor.** `tools/cmp_editor.py` gives the same LCD and the same editor state as BASIC for typing, scrolling, ◀ and ▶, INS, DEL, CL, ON, SHIFT, a full line of 80 characters, and the last line after ENTER.
 - **BYE.** After `CALL &3800`, a session and `BYE`, the system RAM 7800H–7BFFH is the same as after a `CALL` of a bare `RTN`, except 7875H (the LCD column) and three bytes that BASIC writes later.
 - **CE-155 RAM.** Stores into 4800H–5FFFH land in the module.
