@@ -2,8 +2,8 @@
 
 **What it is.** A port of Brad Rodriguez's **CamelForth/80 v1.2** (an ANS Forth for the Z80 under CP/M) to the **Sharp LH5801**, the CPU of the Sharp PC-1500.
 
-- It is a direct-threaded Forth with 16-bit big-endian cells: 216 words in the simulator build, 226 in the PC-1500 build.
-- The simulator kernel is 6009 bytes and leaves about 22 KB free for your own definitions. The PC-1500 kernel is 7880 bytes and leaves 1720 bytes with a CE-155.
+- It is a direct-threaded Forth with 16-bit big-endian cells: 216 words in the simulator build, 227 in the PC-1500 build.
+- The simulator kernel is 6009 bytes and leaves about 22 KB free for your own definitions. The PC-1500 kernel is 7941 bytes and leaves 1659 bytes with a CE-155.
 - It is assembled with the project's `sdaslh5801`, using only instructions from the Sharp manual.
 - It runs on the project's `ucsim_lh5801` simulator, with console I/O through the simulator.
 - There is also a PC-1500 build (`make pc1500`): the keyboard and the 26-character LCD are driven through the system ROM (`KEY`, `EMIT`, `TYPE`, `PAGE`, `AT-XY`, `LCD-COL`, `POWER-OFF`, `CARET`, and `SYSCALL` for any other ROM routine), `ACCEPT` is the line editor of BASIC (the same cursor, keys and scrolling), it starts with `CALL &3800` (CE-155 RAM needed), and `BYE` returns to BASIC. It is tested on ucsim against a fake ROM, and runs on the real ROM in the project's Sail PC-1500 emulator (`make sail`). Not yet on real hardware.

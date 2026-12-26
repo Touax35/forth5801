@@ -166,11 +166,11 @@ Because the ROM routines use X, Y and U freely, each call saves the IP (Y) and d
 
 The interesting part is the **display: one line of 26 characters**. CamelForth assumes a scrolling terminal: it echoes input, prints results, then `ok`, and uses `CR` freely. On one line, a naive mapping would wipe each result as soon as the next `CR` or `ok` arrived. `camel58p.asm` uses these rules instead:
 
-- **Output never clears the line by itself.** A `CR` only records that a new line is due, and the next output character is preceded by a space. So `7 SQ . 8 .` leaves `49 8` on the LCD.
+- **Each line waits for ENTER, as after `PRINT` in BASIC.** A `CR` only records that a new line is due. When the next output comes, Forth holds the line until ENTER, then clears it. So you can read every line, and the last one stays as the result without a wait. Output without `CR` stays on one line: `7 SQ . 8 .` leaves `49 8` on the LCD.
 - **ENTER clears it.** When you press ENTER at the end of an input line, `ACCEPT` clears the LCD. So the output of the line starts at column 0, and `QUIT` prints no space after `ACCEPT`.
 - **No `ok`: the RUN mode of BASIC.** `QUIT` prints no `ok`. The output of a line stays on the LCD as the result of a BASIC statement does: `1 2 + .` leaves `3`. A line without output, such as `: SQ DUP * ;`, shows the `>` prompt of BASIC.
 - **Typing clears it.** The first character that you type after program output clears the line. You therefore see the result of your last command until you start the next one. In `ACCEPT` the ROM editor does this. For a program that echoes `KEY` with `EMIT`, `KEY` marks the key as about to be echoed, and the echo clears the line.
-- **Overflow pauses.** When program output reaches column 26, Forth waits for a key (the classic "more" prompt), then continues on a fresh line. Typing never pauses. `MORE` turns the pause off, for example around `WORDS`.
+- **A full line waits too.** When program output goes past column 26, Forth holds the line until ENTER, then goes on at column 0. Spaces that follow a full line are dropped, so the space that `.` prints does not cause a wait. Typing never waits. `0 MORE !` turns both waits off, like `WAIT 0` in BASIC, for example around `WORDS`.
 - **Forth keeps its own column.** The ROM cursor wraps to 0 after the last column, so it cannot tell a full line from an empty one.
 
 ### Why ACCEPT runs the line editor of BASIC

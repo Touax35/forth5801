@@ -1718,6 +1718,7 @@ COLD:
 	.dw	TYPE
 	.ifdef	AUTOLOAD	; source text at AUTOLOAD?
 	.dw	LIT,AUTOLOAD,FETCH,QDUP,QBRANCH,COLD1
+	.dw	PAGE		; or its output waits after the banner
 	.dw	LIT,AUTOLOAD+2,SWOP,EVALLINES
 COLD1:
 	.endif

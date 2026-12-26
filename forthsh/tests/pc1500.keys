@@ -10,4 +10,13 @@ DROP DROP 3 .
 JUNK
 H
 HELP SQ
+: T ." ONE" CR ." TWO" CR ." THREE" ;
+T
+
+
+: L 14 0 DO I . LOOP ;
+L
+
+7 . JUNK
+
 BYE

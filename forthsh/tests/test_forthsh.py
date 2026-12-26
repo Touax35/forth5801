@@ -274,6 +274,49 @@ class TestRun(ShellTest):
         d = self.s.shell("1 2 3 .S", "ENTER")
         self.assertEqual(d.rstrip(), "3     3 1 2 3")
 
+    def test_each_output_line_waits_for_enter(self):
+        self.s.shell(': T ." FIRST" CR ." SECOND" CR ." THIRD" CR ;', "ENTER")
+        d = self.s.shell("T", "ENTER")
+        self.assertEqual(d.rstrip(), "FIRST")
+        d = self.s.shell("X", "ESC")            # only ENTER goes on
+        self.assertEqual(d.rstrip(), "FIRST")
+        d = self.s.shell("ENTER")
+        self.assertEqual(d.rstrip(), "SECOND")
+        d = self.s.shell("ENTER")
+        self.assertEqual(d.rstrip(), "0       THIRD")
+
+    def test_full_line_waits_for_enter(self):
+        d = self.s.shell(": L 14 0 DO I . LOOP ; L", "ENTER")
+        self.assertEqual(d, "0 1 2 3 4 5 6 7 8 9 10 11 ")
+        d = self.s.shell("ENTER")
+        self.assertEqual(d.rstrip(), "0       12 13")
+
+    def test_more_off_does_not_wait(self):
+        self.s.shell("0 MORE !", "ENTER")
+        d = self.s.shell("1 . CR 2 .", "ENTER")
+        self.assertEqual(d.rstrip(), "0       2")
+
+    def test_output_too_wide_for_the_stack_has_the_whole_display(self):
+        text = "ABCDEFGHIJKLMNOPQRSTUVWX"
+        d = self.s.shell(': W ." ' + text + '" ; 5 W', "ENTER")
+        self.assertEqual(d.rstrip(), text)
+        d = self.s.shell("TAB")
+        self.assertEqual(d.rstrip(), "1     5 >")
+        d = self.s.shell("W", "ENTER", " ")
+        self.assertEqual(d.rstrip(), text + " _")
+
+    def test_output_before_an_error_waits_for_enter(self):
+        d = self.s.shell("7 . NOPE", "ENTER")
+        self.assertEqual(d.rstrip(), "7")
+        d = self.s.shell("ENTER")
+        self.assertEqual(d.rstrip(), " -13 NOPE ?")
+
+    def test_output_before_the_editor_waits_for_enter(self):
+        d = self.s.shell("7 . E", "ENTER")
+        self.assertEqual(d.rstrip(), "7")
+        d = self.s.shell("ENTER")
+        self.assertEqual(d.rstrip(), "E 01:00 _")
+
     def test_bad_block_number_in_shell(self):
         d = self.s.shell("9 BLOCK", "ENTER")
         self.assertEqual(d.rstrip(), " -35 BLOCK block?")

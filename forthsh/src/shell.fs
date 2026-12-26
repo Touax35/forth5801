@@ -20,18 +20,16 @@ CREATE ABORT-MSG  2 CELLS ALLOT  0 0 ABORT-MSG 2!
 VARIABLE ERR-BLK     0 ERR-BLK !     \ block and line of a LOAD error, 0 = none
 VARIABLE ERR-LIN     0 ERR-LIN !
 
-\ Output of evaluated code, captured by the words in capture.fs
-VARIABLE OUT-ON      0 OUT-ON !
-CREATE OUT-BUF  LINE-SIZE ALLOT
+\ The last line that the evaluated code put on the display, without the
+\ spaces at its end. The kernel shows the output and holds each line until
+\ ENTER. The last line is copied here, to show it as the result.
+CREATE OUT-BUF  DISPLAY-WIDTH ALLOT
 VARIABLE OUT-LEN     0 OUT-LEN !
 
 : OUT-CLEAR ( -- )  0 OUT-LEN ! ;
-: OUT-C ( c -- )
-  DUP BL < IF DROP BL THEN
-  OUT-LEN @ LINE-SIZE = IF
-    OUT-BUF 1+ OUT-BUF LINE-SIZE 1- CMOVE  -1 OUT-LEN +!
-  THEN
-  OUT-BUF OUT-LEN @ + C!  1 OUT-LEN +! ;
+: OUT-TAKE ( -- )
+  LCD-LINE -TRAILING DUP OUT-LEN !  OUT-BUF SWAP CMOVE ;
+: OUT-HOLD ( -- )  CR [CHAR] - EMIT ;   \ hold it until ENTER
 
 \ Interpreter
 : SH-NOTE ( c-addr -- c-addr )  DUP COUNT 31 MIN SH-ERRWORD >COUNTED ;
@@ -88,7 +86,7 @@ VARIABLE LOAD-DEPTH  0 LOAD-DEPTH !
 
 \ Top-level evaluation of one RUN line
 : SH-FAILED ( n -- )
-  SH-ERR !  0 STATE !  0 OUT-ON !  0 LOAD-DEPTH !  1 SH-STATE !
+  SH-ERR !  0 STATE !  0 LOAD-DEPTH !  1 SH-STATE !
   ERR-BLK @ IF
     ERR-BLK @ ERR-LIN @ VP-GOTO  0 VP-COL !
     SH-ERRWORD COUNT FS-SET
@@ -98,9 +96,11 @@ VARIABLE LOAD-DEPTH  0 LOAD-DEPTH !
 
 : SH-RUN ( i*x c-addr u -- j*x )
   0 ERR-BLK !  0 SH-HELPREQ !  0 SH-STATE !  OUT-CLEAR
-  -1 OUT-ON !  ['] SH-EVAL CATCH  0 OUT-ON !
-  ?DUP IF >R 2DROP R> SH-FAILED EXIT THEN
-  SH-HELPREQ @ IF 2 SH-STATE ! THEN ;
+  PAGE  ['] SH-EVAL CATCH  OUT-TAKE
+  ?DUP IF >R 2DROP R> SH-FAILED THEN
+  SH-HELPREQ @ SH-STATE @ 0= AND IF 2 SH-STATE ! THEN
+  \ the display goes to an error, help or the editor: show the output first
+  OUT-LEN @ IF SH-STATE @ SH-REQ @ OR IF OUT-HOLD THEN THEN ;
 
 \ HELP: the definition line in the blocks, else what the dictionary knows
 CREATE HELP-BUF  20 ALLOT
@@ -174,16 +174,19 @@ CREATE ERR-EXITS  3 C, K-CTRL-E C, K-TAB C, CHAR H C,
     RUN-PICK @ RUN-ITEM N>S RUN-PREFIX 1- LN-RJUST
   ELSE RUN-PREFIX 1- LN-SPACES THEN ;
 
-\ After the stack, one space, then the output of the last line. Without
+\ After the stack, one space, then the last line of the output. If it does
+\ not fit there, it has the whole display, and F5 shows the stack. Without
 \ output: the > prompt, ] inside a definition, or #n for stack item n.
 : RUN-RESULT? ( -- f )           \ true when the output is shown
   OUT-LEN @ 0= 0=  RUN-PICK @ 0= AND ;
 
+: RUN-WIDE? ( -- f )             \ true when the output hides the stack
+  RUN-RESULT? OUT-LEN @ DISPLAY-WIDTH RUN-OUT - > AND ;
+
 : RUN-SHOW-LINE ( -- )
+  RUN-WIDE? IF OUT-BUF OUT-LEN @ LN-TYPE EXIT THEN
   RUN-PREFIX BL LN-C
-  RUN-RESULT? IF
-    OUT-BUF OUT-LEN @ DISPLAY-WIDTH LN-POS @ - LN-TAIL EXIT
-  THEN
+  RUN-RESULT? IF OUT-BUF OUT-LEN @ LN-TYPE EXIT THEN
   RUN-PICK @ ?DUP IF [CHAR] # LN-C [CHAR] 0 + LN-C EXIT THEN
   STATE @ IF [CHAR] ] ELSE [CHAR] > THEN LN-C ;
 
@@ -229,7 +232,7 @@ CREATE ERR-EXITS  3 C, K-CTRL-E C, K-TAB C, CHAR H C,
 \ Reading and running a line
 : RUN-RESULT-COL ( -- n )        \ where a space as the first key finds the
   SH-STATE @ 0= RUN-RESULT? AND  \ result to go on with, 26 = no result
-  IF RUN-OUT ELSE DISPLAY-WIDTH THEN ;
+  IF RUN-WIDE? IF 0 ELSE RUN-OUT THEN ELSE DISPLAY-WIDTH THEN ;
 
 \ The settings are for this ACCEPT only: a program may use ACCEPT too.
 : RUN-READ ( -- c )              \ the line to RUN-BUF; c = the key that ended it
@@ -245,6 +248,7 @@ CREATE ERR-EXITS  3 C, K-CTRL-E C, K-TAB C, CHAR H C,
   SH-RUN ;
 
 : RUN-NEXT-PICK ( -- )           \ F5 or Tab: show the next stack item, up to 9
+  RUN-WIDE? IF OUT-CLEAR EXIT THEN
   DEPTH 10 MIN RUN-PICK @ 1+ TUCK > AND RUN-PICK ! ;
 
 : SH-OPEN-EDITOR ( -- )
@@ -285,7 +289,7 @@ VARIABLE SH-RP  0 SH-RP !        \ RP@ at entry; deeper means nested
   SH-ACTIVE @ IF RP@ SH-RP @ U< IF EXIT THEN THEN
   RP@ SH-RP !  0 HANDLER !  0 LOAD-DEPTH !  0 STATE !
   -1 SH-ACTIVE !  0 SH-EXIT !  0 SH-STATE !  0 SH-REQ !
-  0 RUN-LEN !  0 RUN-PICK !  0 OUT-ON !  OUT-CLEAR
+  0 RUN-LEN !  0 RUN-PICK !  OUT-CLEAR
   BEGIN
     ['] SH-STEP CATCH
     ?DUP IF 0 ERR-BLK !  0 SH-ERRWORD C!  SH-FAILED THEN
