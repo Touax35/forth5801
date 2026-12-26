@@ -253,7 +253,7 @@ The input file is set with `set hw simif fin "path"`. `KEY` returns LF (0x0A) as
 | CL | 18H | In `ACCEPT`: clear the line |
 | ON | 0EH | `KEY` first clears PB7 of `#F00BH` (LH5810 IF register, ME1). Otherwise key scan II would keep returning 0EH. `ACCEPT` gives it to the ROM, as BASIC does |
 | SHIFT 01, SML 02 | as listed | `ACCEPT` gives them to the ROM |
-| ↑ 0A, ↓ 0B, OFF 0F, F1–F6 11–16, RCL 19, DEF 1B, MODE 1F | as listed | `KEY` returns them. `ACCEPT` ignores them, because in BASIC they start BASIC actions |
+| ↑ 0A, ↓ 0B, OFF 0F, F1–F6 11–16, RCL 19, DEF 1B, MODE 1F | as listed | `KEY` returns them. `ACCEPT` ignores them, because in BASIC they start BASIC actions, unless they are in the `EXITKEYS` list |
 
 **The LCD as a one-line terminal:**
 
@@ -270,8 +270,8 @@ The input file is set with `set hw simif fin "path"`. `KEY` returns LF (0x0A) as
 
 | Address | Use |
 |---|---|
-| `0x3800` (`KORG`) | Kernel, 7760 bytes |
-| `0x5650` | First free byte (`HERE`). 1840 bytes of dictionary |
+| `0x3800` (`KORG`) | Kernel, 7880 bytes |
+| `0x56C8` | First free byte (`HERE`). 1720 bytes of dictionary |
 | `0x5D80` | TIB |
 | `0x5E00` | User area |
 | `0x5F00` | `S0` |
@@ -330,7 +330,7 @@ v1.2 does not define these, and neither does the port: `\`, `.(`, `TRUE`, `FALSE
 | Test | Input | Pass condition |
 |---|---|---|
 | autoload | `camel58pxt.ihx` on `tests/autoload.fth`: `COLD` interprets the text of `tests/autoload.asm` line by line (a `\` comment ends at its line. Each line sees the data stack as it was before `EVAL-LINES`) | Output = `tests/autoload.expected` |
-| pc1500 | `camel58pt.ihx` on `tests/pc1500.fth`: the PC-1500 I/O layer on a fake ROM, which prints the LCD line each time Forth waits after ENTER. Covers `ACCEPT` through the key hook (on a stand-in for the BASIC loop: characters, ◀ and ▶, no scrolling), line clearing, the "more" pause, control-key codes from `KEY` (CL, ↓, RCL), `KEY?`, `MORE`, `CARET`, and `BYE` back to the fake BASIC | Output = `tests/pc1500.expected` |
+| pc1500 | `camel58pt.ihx` on `tests/pc1500.fth`: the PC-1500 I/O layer on a fake ROM, which prints the LCD line each time Forth waits after ENTER. Covers `ACCEPT` through the key hook (on a stand-in for the BASIC loop: characters, ◀ and ▶, no scrolling), `EXITKEYS`, `ENDKEY` and `RESULT`, line clearing, the "more" pause, control-key codes from `KEY` (CL, ↓, RCL), `KEY?`, `MORE`, `CARET`, and `BYE` back to the fake BASIC | Output = `tests/pc1500.expected` |
 | cases | `camel58.ihx` on each `tests/cases/NAME.fth` | Output = `tests/cases/NAME.expected` |
 | sail | `camel58pc.bin` on the real ROM in the Sail emulator, with the keys of `tests/sail/NAME.keys` | LCD line = `tests/sail/NAME.expected` |
 | smoke | `cameltst58.ihx`. A hand-written thread, no text interpreter: nesting, `lit`, stack ops, arithmetic, UM*, UM/MOD, compares, DO/LOOP, memory dump | Output = `tests/smoke.expected` |
@@ -604,7 +604,7 @@ All 216 words, in dictionary order within each file. The table is generated from
 
 ### PC-1500 build only: `camel58p.asm`
 
-In the PC-1500 build these words replace `EMIT`, `KEY?`, `KEY` and `BYE` from `camel58i.asm`, and `CR`, `TYPE` and `ACCEPT` from `camel58h.asm`. That build has 223 words.
+In the PC-1500 build these words replace `EMIT`, `KEY?`, `KEY` and `BYE` from `camel58i.asm`, and `CR`, `TYPE` and `ACCEPT` from `camel58h.asm`. That build has 226 words.
 
 | Word | Set | Stack effect | Description |
 |---|---|---|---|
@@ -614,6 +614,9 @@ In the PC-1500 build these words replace `EMIT`, `KEY?`, `KEY` and `BYE` from `c
 | `KEY?` | X | `-- f` | True if a key is held now (ROM key scan I). After 8 polls without a key, tells key scan II that the last key is up |
 | `KEY` | C | `-- c` | Wait for a key (ROM key scan II), mapped to ASCII. Shows `_` at the next column, see `CARET` |
 | `ACCEPT` | C | `c-addr +n -- +n'` | Get a line with the BASIC line editor (ROM main loop and a key hook), at most 80 characters |
+| `EXITKEYS` | Z | `-- a-addr` | Variable: 0, or the address of a counted list of key codes that end `ACCEPT`, as ENTER does. A character in the list ends it only as the first key of a line. ◀ or ▶ in the next `ACCEPT` brings back what was typed |
+| `ENDKEY` | Z | `-- a-addr` | Variable: the key that ended the last `ACCEPT` (13 = ENTER) |
+| `RESULT` | Z | `-- a-addr` | Variable: the LCD column where the result starts, for a space as the first key of `ACCEPT`. 0 by default, 26 = no result |
 | `CARET` | Z | `-- a-addr` | Variable: non-zero → `KEY` shows `_` where the next key goes, while the line holds no output |
 | `BYE` | X | `i*x --` | Put the BASIC state back and return to BASIC |
 | `TYPE` | C | `c-addr u --` | Type a string (ROM `ED00H` per printable run) |

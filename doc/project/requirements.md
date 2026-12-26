@@ -25,7 +25,7 @@ The column "Verified by" names the evidence. "none" means that no test in this r
 
 | ID | Requirement | Verified by |
 |---|---|---|
-| SH-01 | The RUN line must show the stack, the input and the output on one line of 26 characters. | `forthsh/tests/test_forthsh.py`, `make test-pc1500` |
+| SH-01 | The RUN line must show the stack and the output on one line of 26 characters, and take the input with the line editor of the PC-1500 ROM. | `forthsh/tests/test_forthsh.py`, `make test-pc1500` |
 | SH-02 | The editor must edit blocks of 16 lines of 64 characters. | `forthsh/tests/test_forthsh.py` |
 | SH-03 | An error in user code must show on the ERR line and keep the shell running. | `forthsh/tests/test_forthsh.py`, `make test-pc1500` |
 | SH-04 | The build for the PC-1500 must stop when a source line gives an error. | none. Checked by hand with a bad line |

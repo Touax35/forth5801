@@ -14,7 +14,7 @@ from camelsim import Abort, Stop, load_forthsh  # noqa: E402
 
 KEYS = {"UP": 128, "DOWN": 129, "LEFT": 130, "RIGHT": 131, "HOME": 132,
         "END": 133, "PGUP": 134, "PGDN": 135, "DEL": 136, "INS": 137,
-        "ENTER": 13, "ESC": 27, "BS": 8, "TAB": 9, "^E": 5, "^S": 19}
+        "ENTER": 13, "ESC": 27, "CLEAR": 27, "BS": 8, "TAB": 9, "^E": 5, "^S": 19}
 
 
 def keys(*parts):
@@ -161,7 +161,7 @@ class TestRun(ShellTest):
     def test_define_and_run(self):
         self.s.shell(": SQUARE DUP * ;", "ENTER")
         d = self.s.shell("5 SQUARE .", "ENTER")
-        self.assertEqual(d, "0      25 ok>_".ljust(26))
+        self.assertEqual(d, "0       25".ljust(26))
         self.assertEqual(self.s.stack(), [])
 
     def test_stack_prefix_shows_depth_and_top(self):
@@ -171,17 +171,72 @@ class TestRun(ShellTest):
 
     def test_tab_cycles_stack_items(self):
         d = self.s.shell("10 20 30", "ENTER", "TAB")
-        self.assertEqual(d.rstrip(), "3    20ok1_")
+        self.assertEqual(d.rstrip(), "3    20 #1")
 
     def test_typing_shows_tail_and_cursor(self):
         d = self.s.shell("1 2 3 4 5 6 7 8 9 10 11")
-        self.assertEqual(d, "0      >4 5 6 7 8 9 10 11_")
+        self.assertEqual(d, "1 2 3 4 5 6 7 8 9 10 11_  ")
 
-    def test_backspace_and_history(self):
-        d = self.s.shell("7 .X", "BS", "BS", ".", "ENTER")
-        self.assertEqual(d.rstrip(), "0      7 ok>_")
-        d = self.s.shell("UP")
-        self.assertEqual(d.rstrip(), "0      >7 ._")
+    def test_long_line_scrolls_over_the_whole_display(self):
+        text = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+        self.assertEqual(self.s.shell(text), text[-25:] + "_")
+        d = self.s.shell(*["LEFT"] * 36)
+        self.assertEqual(d, "\x7f" + text[1:26])
+
+    def test_line_holds_80_characters(self):
+        self.s.shell(r"\ " + "x" * 90, "ENTER")
+        self.s.shell("LEFT")
+        self.assertEqual(len(self.s.f.last_line), 80)
+
+    def test_cursor_keys_edit_inside_the_line(self):
+        d = self.s.shell("1 9 + .", "LEFT", "LEFT", "LEFT", "LEFT", "LEFT", "2")
+        self.assertEqual(d.rstrip(), "1 2\x7f+ .")
+        d = self.s.shell("INS", "RIGHT", "ENTER")
+        self.assertEqual(d.rstrip(), "0       3")
+        d = self.s.shell("12 .", "LEFT", "LEFT", "LEFT", "DEL", "ENTER")
+        self.assertEqual(d.rstrip(), "0       1")
+
+    def test_left_and_right_bring_back_the_last_line(self):
+        d = self.s.shell("7 .", "ENTER")
+        self.assertEqual(d.rstrip(), "0       7")
+        d = self.s.shell("LEFT")
+        self.assertEqual(d.rstrip(), "7 ._")
+        d = self.s.shell("ENTER", "RIGHT")
+        self.assertEqual(d.rstrip(), "\x7f .")
+        d = self.s.shell("8", "ENTER")
+        self.assertEqual(d.rstrip(), "0       8")
+
+    def test_space_goes_on_with_the_output_only(self):
+        d = self.s.shell("5 3 .", "ENTER", " ")
+        self.assertEqual(d.rstrip(), "3 _")
+        d = self.s.shell("+ .", "ENTER")
+        self.assertEqual(d.rstrip(), "0       8")
+        d = self.s.shell(": SQ DUP * ;", "ENTER", " ")
+        self.assertEqual(d.rstrip(), " _")      # the > prompt is no result
+        d = self.s.shell("NOPE", "ENTER", " ")
+        self.assertEqual(d.rstrip(), " _")      # nor is an error
+
+    def test_editor_and_tab_keep_the_typed_line(self):
+        d = self.s.shell("10 20", "ENTER", "1 2 +", "TAB")
+        self.assertEqual(d.rstrip(), "2    10 #1")
+        d = self.s.shell("LEFT")
+        self.assertEqual(d.rstrip(), "1 2 +_")
+        d = self.s.shell("^E")
+        self.assertEqual(d.rstrip(), "E 01:00 _")
+        d = self.s.shell("Q", "LEFT")
+        self.assertEqual(d.rstrip(), "1 2 +_")
+        self.assertEqual(self.s.stack(), [10, 20])
+
+    def test_h_is_text_except_as_first_key_after_an_error(self):
+        d = self.s.shell("NOPE", "ENTER", "1 H")
+        self.assertEqual(d.rstrip(), "1 H_")
+        d = self.s.shell("CLEAR", "H")
+        self.assertEqual(d.rstrip(), "H_")
+
+    def test_program_can_use_accept(self):
+        self.s.shell(": ASK PAD 80 ACCEPT PAD SWAP TYPE ;", "ENTER")
+        d = self.s.shell("ASK", "ENTER", "HELLO", "ENTER")
+        self.assertEqual(d.rstrip(), "0       HELLO")
 
     def test_undefined_word_then_help(self):
         self.s.shell(": SQUARE DUP * ;", "ENTER")
@@ -207,17 +262,17 @@ class TestRun(ShellTest):
     def test_typing_after_error_starts_new_line(self):
         self.s.shell("NOPE", "ENTER")
         d = self.s.shell("4")
-        self.assertEqual(d.rstrip(), "0      >4_")
+        self.assertEqual(d.rstrip(), "4_")
 
     def test_multiline_definition(self):
         d = self.s.shell(": SUM3", "ENTER")
-        self.assertEqual(d.rstrip(), "0       ]>_")
+        self.assertEqual(d.rstrip(), "0       ]")
         d = self.s.shell("+ + ;", "ENTER", "1 2 3 SUM3 .", "ENTER")
-        self.assertEqual(d.rstrip(), "0      6 ok>_")
+        self.assertEqual(d.rstrip(), "0       6")
 
     def test_dot_s_is_captured(self):
         d = self.s.shell("1 2 3 .S", "ENTER")
-        self.assertEqual(d.rstrip(), "3     31 2 3 ok>_")
+        self.assertEqual(d.rstrip(), "3     3 1 2 3")
 
     def test_bad_block_number_in_shell(self):
         d = self.s.shell("9 BLOCK", "ENTER")
@@ -230,18 +285,16 @@ class TestRun(ShellTest):
 
     def test_dot_quote_output(self):
         d = self.s.shell(': HI ." hello" ;', "ENTER", "HI", "ENTER")
-        self.assertEqual(d.rstrip(), "0      hello ok>_")
+        self.assertEqual(d.rstrip(), "0       hello")
 
     def test_blinking_cursor_polls_key_q(self):
         self.s.forth("3 BLINK-RATE !")
-        d = self.s.shell("1")
-        self.assertIn(d.rstrip(), ("0      >1_", "0      >1"))
-        d = self.s.shell("2")
-        self.assertIn(d.rstrip(), ("0      >12_", "0      >12"))
+        d = self.s.shell("^E", "I", "1")
+        self.assertIn(d.rstrip(), ("I*01:00 1_", "I*01:00 1"))
 
     def test_nested_forth_shell_is_ignored(self):
         d = self.s.shell("FORTH-SHELL 1", "ENTER")
-        self.assertEqual(d.rstrip(), "1     1ok>_")
+        self.assertEqual(d.rstrip(), "1     1 >")
 
     def test_restart_after_kernel_abort(self):
         with self.assertRaises(Abort):
@@ -251,7 +304,7 @@ class TestRun(ShellTest):
         self.s.forth("SH-ACTIVE @")
         self.assertNotEqual(self.s.f.pop(), 0)
         d = self.s.shell("2 3 +", "ENTER")
-        self.assertEqual(d.rstrip(), "1     5ok>_")
+        self.assertEqual(d.rstrip(), "1     5 >")
 
     def test_exit_shell(self):
         self.s.shell("EXIT-SHELL", "ENTER")
@@ -268,9 +321,9 @@ class TestEditor(ShellTest):
         d = self.s.shell("S")
         self.assertEqual(d.rstrip(), "E 01:00 saved")
         d = self.s.shell("L")
-        self.assertEqual(d.rstrip(), "0      ok>_")
+        self.assertEqual(d.rstrip(), "0       >")
         d = self.s.shell("6 SQUARE .", "ENTER")
-        self.assertEqual(d.rstrip(), "0      36 ok>_")
+        self.assertEqual(d.rstrip(), "0       36")
         self.assertEqual(self.s.line(1, 0), ": SQUARE DUP * ;")
 
     def test_horizontal_scroll(self):
@@ -367,7 +420,7 @@ class TestEditor(ShellTest):
         self.s.shell("I", ": TWO ONE ONE + ;", "ESC", "+")
         self.s.shell("I", "5 CONSTANT FIVE", "ESC", "S", "ESC")
         d = self.s.shell("1 2 THRU TWO FIVE + .", "ENTER")
-        self.assertEqual(d.rstrip(), "0      7 ok>_")
+        self.assertEqual(d.rstrip(), "0       7")
 
     def test_load_nesting_limit(self):
         self.s.shell("^E", "I", "1 LOAD", "ESC", "L")
@@ -376,7 +429,7 @@ class TestEditor(ShellTest):
 
     def test_esc_returns_to_run(self):
         d = self.s.shell("^E", "ESC")
-        self.assertEqual(d.rstrip(), "0      ok>_")
+        self.assertEqual(d.rstrip(), "0       >")
 
 
 if __name__ == "__main__":

@@ -131,7 +131,7 @@ The PC-1500 image needs a **CE-155 8 KB RAM module**, so that RAM runs from 3800
    make pc1500
    ```
    ```
-   camel58pc.bin: load at 0x3800, 7760 bytes (to 0x564F); start with CALL &3800
+   camel58pc.bin: load at 0x3800, 7880 bytes (to 0x56C7); start with CALL &3800
    ```
 
 2. **Put `camel58pc.bin` at 3800H** in the machine or in an emulator.

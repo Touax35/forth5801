@@ -533,6 +533,38 @@ MOREF:	.dw	1
 	.ascii	"CARET"
 CARET:	SJP	DOVAR
 CARETF:	.dw	1
+
+;Z EXITKEYS -- a-addr   0, or the address of a
+;Z                     counted list of key codes that
+;Z                     end ACCEPT, as ENTER does
+; A control key in the list always ends ACCEPT.  A
+; character ends it only as the first key of a line:
+; later, it is text.  The line typed so far is
+; returned, and stays in 7BB0H as the last line.
+	HEAD	0
+	.db	8
+	.ascii	"EXITKEYS"
+EXITKEYS: SJP	DOVAR
+EXITK:	.dw	0
+
+;Z ENDKEY  -- a-addr   the key that ended ACCEPT
+;Z                     (0DH = ENTER)
+	HEAD	0
+	.db	6
+	.ascii	"ENDKEY"
+ENDKEY:	SJP	DOVAR
+ENDK:	.dw	0
+
+;Z RESULT  -- a-addr   LCD column where the result
+;Z                     starts, for a space as the
+;Z                     first key of ACCEPT (OPCOPY)
+; A program that shows something to the left of the
+; result sets it.  26 = there is no result.
+	HEAD	0
+	.db	6
+	.ascii	"RESULT"
+RESULT:	SJP	DOVAR
+RESCOL:	.dw	0
 CURSH:	.db	0		; the _ is on the LCD
 
 ; CURON -- draw _ at COL for KEY, if CARET asks  (SJP)
@@ -649,8 +681,9 @@ KEY:	ANI	(CURSF),#0x7E	; no ROM blink cursor
 ; draws it with the cursor and the scroll window.
 ; On ENTER, KHOOK does not go back: it takes the
 ; line from 7BB0H, clears the LCD and returns to
-; Forth.  So the output of the line starts on a
-; blank LCD.
+; Forth.  The keys of EXITKEYS do the same, and
+; ENDKEY tells which key it was.  So the output of
+; the line starts on a blank LCD.
 ; After output, the loop starts in the mode BASIC
 ; has after it shows a result (7880H = 20H): the LCD
 ; keeps the output, the first character starts a new
@@ -745,7 +778,30 @@ KHOOK:	LDA	(OLDHF)		; read the key: through the old
 	STA	(KHFLG)
 	LDA	(KHKEY)
 	CPI	A,#0x0D
-	BZS	KENTER
+	BZR	7$
+	JMP	KENTER
+7$:	LDA	(EXITK)		; a key of the EXITKEYS list?
+	STA	XH
+	LDA	(EXITK+1)
+	STA	XL
+	ORA	(EXITK)
+	BZS	9$		; no list
+	LDA	(KHKEY)
+	CPI	A,#0x20
+	BCR	8$		; C=0: a control key
+	BII	(EDMODE),#0x40
+	BZR	9$		; a line is typed: text
+8$:	LIN	X		; count
+	STA	(KXCNT)
+10$:	LDA	(KXCNT)
+	BZS	9$
+	DEC	A
+	STA	(KXCNT)
+	LIN	X
+	CPA	(KHKEY)
+	BZR	10$
+	JMP	KENTER		; yes: end as ENTER does
+9$:	LDA	(KHKEY)
 	CPI	A,#0x20		; characters
 	BCS	5$
 	LDI	XH,#>KHPASS	; control keys that the ROM gets
@@ -772,9 +828,9 @@ KHPASS:	.db	0x01,0x02,0x08,0x0C,0x0E,0x18,0x1C,0x1D,0
 ; OPCOPY -- the first key after a result.  If it is
 ;   a space, put the result in the line first, as
 ;   BASIC does with an operator (CE5DH): the text of
-;   the LCD line without the spaces at its start and
-;   end.  Then the line is typed (7880H = 40H) and Y
-;   is the cursor, after the result, where the ROM
+;   the LCD line, from the column in RESULT, without
+;   the spaces at its start and end.  Then the line
+;   is typed (7880H = 40H) and Y is the cursor, after the result, where the ROM
 ;   puts the space.  Any other key (an operator too)
 ;   leaves Y alone: it starts a new line.  (SJP)
 OPCOPY:	LDA	(KHKEY)
@@ -784,12 +840,18 @@ OPCOPY:	LDA	(KHKEY)
 	STA	(OBS)
 	LDI	A,#0		; OBE = after the last non-space
 	STA	(OBE)
+	LDA	(RESCOL+1)	; from the column in RESULT
 	STA	(OBI)
-	LDI	XH,#>OUTBUF
-	LDI	XL,#<OUTBUF
+	LDI	A,#<OUTBUF
+	REC
+	ADC	(OBI)
+	STA	XL
+	LDI	A,#>OUTBUF
+	ADI	A,#0
+	STA	XH
 2$:	LDA	(OBI)
 	CPA	(COL)
-	BZS	4$
+	BCS	4$		; C=1: OBI >= COL
 	LIN	X
 	CPI	A,#0x20
 	BZS	3$
@@ -850,8 +912,11 @@ KCHAIN:	LDA	(OLDHV)
 	SPV
 1$:	STX	P
 
-; KENTER -- ENTER: back to Forth with the line
-KENTER:	LDA	(OLDHF)		; the old hook back
+; KENTER -- ENTER, or a key of EXITKEYS: back to
+;   Forth with the line
+KENTER:	LDA	(KHKEY)
+	STA	(ENDK+1)
+	LDA	(OLDHF)		; the old hook back
 	STA	(KHFLAG)
 	LDA	(OLDHV)
 	STA	(KHVEC)
@@ -915,6 +980,7 @@ OLDHF:	.db	0
 OLDHV:	.dw	0
 KHKEY:	.db	0
 KHFLG:	.db	0
+KXCNT:	.db	0
 
 ; BASSAVE -- at the start: keep the BASIC state that
 ;   the editor loop changes, for BYE, and start with

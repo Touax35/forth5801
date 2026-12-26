@@ -15,7 +15,7 @@ This guide is for **you**, the person at the keyboard.
 
 ## What you see
 
-Everything happens on **one physical row** of 26 characters. The row is always padded to full width. A blinking `_` marks where the next character will go (when the UI shows a cursor).
+Everything happens on **one physical row** of 26 characters. The row is always padded to full width. A blinking `_` marks where the next character will go (when the UI shows a cursor). On the RUN line, the cursor is that of the PC-1500: a steady `_` at the end of the line, a blinking block on a character.
 
 ```text
 |<---------- 26 characters ----------->|
@@ -74,7 +74,7 @@ key, as in BASIC.
 | Del | SHIFT ◀ (DEL) | Delete |
 | Ins | SHIFT ▶ (INS) | Insert |
 | Esc | CL | F7 |
-| Backspace | MODE | F8 |
+| Backspace (editor only) | MODE | F8 |
 | Ctrl-E (editor) | RCL | F11 |
 | Ctrl-S (save) | DEF | F9 |
 | Home / End | F1 / F2 | F1 / F2 |
@@ -95,7 +95,7 @@ The shell switches between four layouts on the same 26 columns:
 
 | Mode | Prefix (left) | Rest of the line |
 |------|---------------|------------------|
-| **RUN** | Stack depth + top value | What you are typing, or `ok` / ` ]` + output |
+| **RUN** | Stack depth + top value | Output, `>` or `]`. What you type takes the whole line |
 | **EDIT** | `E`/`I`/`O`, dirty `*`, block:line | Sliding view into the current 64-char line |
 | **ERR** | Error code | Unknown word or short message |
 | **HELP** | `?` + name | Definition text or dictionary hint |
@@ -118,36 +118,42 @@ stateDiagram-v2
 
 ## RUN line: type, run, see the stack
 
-### Reading the prefix
+### Reading the line
 
-Examples (underscore = cursor):
+After ENTER, the display shows the stack and the output:
 
 ```text
-0      25 ok>_                 after "5 SQUARE ."
-3    20ok1_                    Tab: showing 2nd stack item
-0       ]>_                    while compiling : FOO ...
-3     31 2 3 ok>_              after "1 2 3 .S" (output before ok)
+0       25                    after "5 SQUARE ."
+3    20 #1                    F5: showing the 2nd stack item
+0       >                     no output
+0       ]                     inside a definition, after : FOO ...
+3     3 1 2 3                 after "1 2 3 .S"
 ```
 
 | Columns | Meaning |
 |---------|---------|
 | 0 | Stack **depth** (`0`–`9`, or `+` if 10 or more) |
 | 1–6 | One stack item, right-justified (`######` if it does not fit) |
-| 7+ | Program output (if any), then `ok` or ` ]` while compiling, then your input |
+| 8–25 | The end of the program output, or `>`, or `]` while compiling |
 
-While you type a word, the prompt shows `>` before the text tail (and the cursor).
+The first key you type clears the display. The line then has all 26 columns, and you type it as in the RUN mode of BASIC.
 
 ### RUN keys
 
 | Key | Action |
-|-----|--------|
-| **Enter** | Run the current line through the interpreter |
-| **Backspace** | Delete last typed character |
-| **↑** | Recall the previous RUN line from history |
-| **↓** or **Esc** | Clear the current line (Esc on an empty line also clears captured output) |
-| **Tab** | Show the next deeper stack item in the prefix (index shown as a digit before `ok`) |
-| **Ctrl-E** | Open the **editor** (see below). On ERR, opens at the failing line when possible |
-| **H** or **?** (on ERR only) | Short help for the word that failed |
+|---|---|
+| ENTER | interpret the line |
+| ◀ ▶ | move the cursor. As the first key: bring back the last line |
+| SHIFT ▶ (INS), SHIFT ◀ (DEL) | insert a space, delete the character at the cursor |
+| CL | clear the line |
+| Space, as the first key | go on with the output of the last line |
+| F5 | show the next stack item, with its index (`#1`) |
+| RCL | open the editor (at a LOAD error, or at a definition shown by HELP) |
+| H, as the first key | on the ERR line: help for the word that failed |
+
+RCL and F5 do not run what you have typed. ◀ or ▶ brings it back afterwards.
+
+SML, SHIFT and a letter, and ON also work as in BASIC. MODE, ↑ and ↓ do nothing on the RUN line.
 
 Forth on the RUN line is normal Forth: definitions with `: … ;`, numbers, `.`, `LOAD`, `THRU`, `HELP`, `E`, `n VP-EDIT`, and so on.
 
@@ -285,7 +291,7 @@ sequenceDiagram
   You->>EDIT: L load + exit
   RUN->>Storage: LOAD block
   You->>RUN: 6 MYWORD .
-  RUN-->>You: 0      36 ok>_
+  RUN-->>You: 0       36
 ```
 
 1. **Ctrl-E**: open editor on last block/line (often block 1 after setup).
@@ -298,7 +304,7 @@ sequenceDiagram
 
 If **L** or `LOAD` fails, you see **ERR** (e.g. `-13 SQUAR ?`).
 
-1. **H** or **?**: see if the name is wrong or near another word.
+1. **H**, as the first key: see if the name is wrong or near another word.
 2. **Ctrl-E**: editor opens on the failing line when the system knows where it is.
 3. Fix, **S**, **L** again.
 
@@ -340,7 +346,7 @@ If **L** or `LOAD` fails, you see **ERR** (e.g. `-13 SQUAR ?`).
 
 Other codes show as `error`. See `shell.fs` (`ERR-MSG`) for the full mapping.
 
-**HELP** appears after `HELP name` on RUN, or **H** from the editor, or **H**/**?** from ERR. It fills the line with whatever was found: source from a block, “word, no source,” or `? near OTHERNAME`.
+**HELP** appears after `HELP name` on RUN, or **H** from the editor, or **H** from ERR. It fills the line with whatever was found: source from a block, “word, no source,” or `? near OTHERNAME`.
 
 From HELP, **Ctrl-E** can open the editor on a located definition (when the system stored block/line info).
 
@@ -365,11 +371,11 @@ From HELP, **Ctrl-E** can open the editor on a located definition (when the syst
 RUN                          EDIT (command mode E)
 ─────────────────────────    ─────────────────────────
 Enter     run line           I/R      insert/overwrite
-↑         history            ←→↑↓     move
-↓ Esc     clear line         Home/End line ends
-Tab       next stack item    PgUp/Dn  prev/next block
-Ctrl-E    editor             S        save
-H/?       help (on ERR)      L        save+load+RUN
+◀ ▶       move, last line    ←→↑↓     move
+CL        clear line         Home/End line ends
+F5        next stack item    PgUp/Dn  prev/next block
+RCL       editor             S        save
+H         help (on ERR)      L        save+load+RUN
                              Esc Q ^E exit
 ```
 

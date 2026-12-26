@@ -42,7 +42,7 @@ a sliding **content** field (see [USER_GUIDE.md](USER_GUIDE.md)).
 
 | Mode | Shipped pattern |
 |------|-----------------|
-| RUN | Depth digit + 6-char stack field + output + `ok` / ` ]` |
+| RUN | Depth digit + 6-char stack field + output, `>` or `]`. The typed line has the whole display |
 | EDIT | `E*01:03 : SQUARE …` (8-char prefix + 18-char window) |
 | HELP | `?` + name field + help text |
 | ERR | Code + offending word + short message |
@@ -66,7 +66,7 @@ asked. **\*** shows unsaved block data.
 
 1. Ctrl-E → **I** → type `: SQUARE DUP * ;` → Esc  
 2. **S** → **L**  
-3. On RUN: `6 SQUARE .` → see `36` and `ok`  
+3. On RUN: `6 SQUARE .` → see `36`  
 4. **E** or Ctrl-E → back to the same block/line  
 
 ## Navigation and blocks
@@ -87,10 +87,10 @@ State: block number, line 0..15, column 0..63 (variables in `vp-core.fs`).
 
 ## Interpreter integration
 
-- RUN collects input **silently** (like `ACCEPT` without per-key echo) and
+- RUN reads a line with `ACCEPT`, the line editor of the PC-1500 ROM, and
   runs `SH-EVAL` / `SH-INTERPRET` (`shell.fs`).
 - Output from `.`, `."`, `TYPE`, etc. is **captured** into the RUN line
-  (`capture.fs`) before `ok`.
+  (`capture.fs`), after the stack.
 - Errors **throw** to the shell instead of kernel `ABORT` where possible
   (`catch.fs`).
 
@@ -106,7 +106,7 @@ Space is scarce, so the stack is **selective**, not a full `.S` dump on one row:
 | Depth | Column 0 (`+` if ≥ 10) |
 | One item | 6-char field. Tab cycles index (up to 9 items) |
 | Error | ERR prefix: numeric code + word + short text |
-| Help from error | **H** or **?** on ERR line |
+| Help from error | **H** on ERR line, as the first key |
 
 See [USER_GUIDE.md](USER_GUIDE.md#help-and-err-in-plain-language) for
 user-facing behavior. Numeric codes are defined in `shell.fs` (`E-UNDEFINED`,
