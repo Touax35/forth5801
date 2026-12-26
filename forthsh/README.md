@@ -41,7 +41,7 @@ storage is attached.
 
 ## What camel80d must provide
 
-forthsh uses only the kernel's `EMIT`, `KEY` and `KEY?` for I/O.
+forthsh uses only the kernel's `EMIT`, `KEY`, `KEY?` and `ACCEPT` for I/O.
 
 - **`EMIT`**: byte `0Dh` moves to column 0 of the display. Printable bytes
   are written at the current column and advance it. Nothing wraps or
@@ -62,6 +62,11 @@ forthsh uses only the kernel's `EMIT`, `KEY` and `KEY?` for I/O.
 - **`KEY?`**: returns true when a key is waiting. It is polled to blink the
   cursor. Set `0 BLINK-RATE !` for a steady cursor. Otherwise tune the
   value (polls per blink phase) to the CPU speed.
+
+- **`ACCEPT`**: the line editor of the RUN line. It must keep the display
+  until the first key, and follow the variables `EXITKEYS`, `ENDKEY` and
+  `RESULT`, as in cam5801
+  ([reference](../cam5801/doc/reference.md#pc-1500-build-only-camel58pasm)).
 
 To check the keyboard mapping, run `KEY-TEST`. It shows the byte value of
 each key you press. Esc ends it.
@@ -90,8 +95,10 @@ no `ERASE`.
 Step-by-step usage: [USER_GUIDE.md: RUN line](USER_GUIDE.md#run-line-type-run-see-the-stack).
 
 ```
-3    25>5 SQUARE .          typing: depth, top of stack, input tail
-0      25 ok>_              after Enter: program output, then ok
+3     7 25                  the stack, then the output of the last line
+0       >                   no output
+0       ]                   no output, inside a definition
+5 SQUARE ._                 typing: the line editor of the PC-1500
  -13 SQUAR ?                error: code, offending word, message
 ?SQUAR? near SQUARE         help
 ```
@@ -99,18 +106,25 @@ Step-by-step usage: [USER_GUIDE.md: RUN line](USER_GUIDE.md#run-line-type-run-se
 - Columns 0–6 are the stack: the depth (`+` if 10 or more), then the top
   item right-justified in 6 characters (`######` if it doesn't fit).
 - Program output from `.`, `."`, `TYPE`, `EMIT`, `.S` and similar words is
-  captured and shown before `ok`. Inside a colon definition, the prompt
-  shows ` ]` instead of `ok`.
+  captured and shown from column 8: the last 18 characters.
+- The first key you type clears all this, and the line has the whole
+  display. The kernel `ACCEPT` reads it. On the PC-1500 that is the line
+  editor of the ROM, so the cursor, the keys, the limit of 80 characters
+  and the scrolling are those of the RUN mode of BASIC (see
+  [the PC-1500 line editor](../cam5801/doc/pc1500-editor.md)).
 
 | Key | Action |
 |---|---|
-| Enter | interpret the line |
-| Backspace | delete the last character |
-| Up | recall the previous line |
-| Down / Esc | clear the line (Esc on an empty line also clears the output) |
-| Tab | show the next stack item in the stack field. The prompt shows its index |
-| Ctrl-E | open the editor (at a LOAD error, or at a definition shown by HELP) |
-| H or ? | on the ERR line: help for the word that failed |
+| ENTER | interpret the line |
+| ◀ ▶ | move the cursor. As the first key: bring back the last line |
+| SHIFT ▶ (INS), SHIFT ◀ (DEL) | insert a space, delete the character at the cursor |
+| CL | clear the line |
+| Space, as the first key | go on with the output of the last line |
+| F5 | show the next stack item, with its index (`#1`) |
+| RCL | open the editor (at a LOAD error, or at a definition shown by HELP) |
+| H, as the first key | on the ERR line: help for the word that failed |
+
+RCL and F5 do not run what you have typed. ◀ or ▶ brings it back afterwards.
 
 Words for the RUN line:
 

@@ -1,6 +1,13 @@
 2 3 + .
-* SQ DUP * +
+: SQ DUP * ;
 7 SQ .
-9X .
-JUNK/
+8 .9
+ SQ .
+5 1 + .
+1 2
+JUNK
+DROP DROP 3 .
+JUNK
+H
+HELP SQ
 BYE

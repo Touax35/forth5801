@@ -52,6 +52,7 @@ class Forth:
         self.feeder = None      # optional callable supplying keys instead
         self.frames = []        # display contents each time a key is read
         self.prims = []
+        self.last_line = ""
         self.xt = {}
         self.leaves = []
         self.sp, self.rp, self.ip = S0, R0, 0
@@ -265,6 +266,56 @@ class Forth:
         if not self.keys:
             raise Stop
         return self.keys.popleft()
+
+    # The line editor of cam5801's ACCEPT, which is that of the PC-1500 ROM
+    # (cam5801/doc/pc1500-editor.md), with the key codes of constants.fs.
+    # The cursor blinks on a character on the PC-1500. Here it is a block.
+    LEFT, RIGHT, DEL, INS, CL, ENTER = 130, 131, 136, 137, 27, 13
+
+    def show_edit(self, line, cur):
+        cells = line + "_" if cur == len(line) else (
+            line[:cur] + "\x7f" + line[cur + 1:])
+        start = max(0, cur - (self.width - 1))
+        self.lcd = list(cells[start:start + self.width].ljust(self.width))
+
+    def accept(self, limit):
+        """The line typed; self.last_line keeps it for LEFT and RIGHT."""
+        exits = self.get(self.exitkeys)
+        exits = self.m[exits + 1:exits + 1 + self.m[exits]] if exits else b""
+        shown = self.display[self.get(self.result):].strip()
+        line, cur, typed = self.last_line, 0, False
+        while True:
+            k = self.key()
+            if k == self.ENTER or k in exits and (k < 32 or k > 126 or not typed):
+                break
+            if 32 <= k < 127:
+                if not typed:
+                    line = shown if k == 32 else ""
+                    cur = len(line)
+                if cur < 80:
+                    line = line[:cur] + chr(k) + line[cur + 1:]
+                    cur += 1
+            elif k == self.CL:
+                line, cur = "", 0
+            elif k in (self.LEFT, self.RIGHT) and not typed:
+                cur = len(line) if k == self.LEFT else 0
+            elif k == self.LEFT:
+                cur = max(0, cur - 1)
+            elif k == self.RIGHT:
+                cur = min(len(line), cur + 1)
+            elif k == self.DEL and typed:
+                line = line[:cur] + line[cur + 1:]
+            elif k == self.INS and typed and len(line) < 80:
+                line = line[:cur] + " " + line[cur:]
+            else:
+                continue            # the kernel drops the other keys
+            typed = True
+            self.show_edit(line, cur)
+        if typed:
+            self.last_line = line
+        self.set(self.endkey, k)
+        self.lcd, self.col = [" "] * self.width, 0
+        return line[:limit] if typed else ""
 
     def key_q(self):
         if self.feeder:
@@ -585,6 +636,16 @@ class Forth:
 
         P("EMIT", lambda: self.emit(pop()))
         P("KEY", lambda: push(self.key()))
+        def accept():
+            n, a = pop(), pop()
+            line = self.accept(n).encode("latin-1")
+            self.m[a:a + len(line)] = line
+            push(len(line))
+
+        for name in ("EXITKEYS", "ENDKEY", "RESULT"):
+            setattr(self, name.lower(), self.header(name, DOVAR) + 2)
+            self.comma(0)
+        P("ACCEPT", accept)
         P("KEY?", lambda: push(flag(self.key_q())))
         P("TYPE", type_)
         P("CR", lambda: (self.emit(13), self.emit(10)))

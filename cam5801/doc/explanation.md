@@ -187,7 +187,7 @@ The ROM has no line-input routine that a program can call. The editor is a part 
 Three details keep it the same as BASIC and safe for Forth:
 
 - After a result, BASIC goes on with the result when the first key is an operator (`+ - * / ^ = < >`): `PRINT 5`, then `+`, gives `5+`. The ROM takes the result from its own number register, so it would put a BASIC number into a Forth line. So for the first character `KHOOK` clears bit 5 of 7880H, and every key starts a new line, an operator too. Only a space is different, because Forth words are separated by spaces. A space as the first key puts the Forth result in the line: the text of the LCD line, without the spaces at its start and end, then the space, with the cursor after it. `5 4 . .` shows `4 5`. Then a space gives the line `4 5 `, and `+ .` and ENTER show `9`. To keep the text, `EMIT` and `TYPE` write each character that they show into `OUTBUF` too.
-- `KHOOK` drops the keys that start BASIC actions: ↑, ↓, OFF, F1–F6, RCL, DEF and MODE.
+- `KHOOK` drops the keys that start BASIC actions: ↑, ↓, OFF, F1–F6, RCL, DEF and MODE. A program can ask for some of them with `EXITKEYS`: they then end `ACCEPT`, and `ENDKEY` tells which key it was. `forthsh` uses this for RCL and F5.
 - The loop sets S to 784FH, where the return address of BASIC's `CALL` is. Forth's own stacks are at the top of its RAM, so they are safe. But `BYE` must find BASIC as it was, so `RESET` saves the system stack, 7880H–789FH and the buffer 7BB0H, and `BYE` puts them back.
 
 The PC-1500 editor of the ROM is described in more detail in [the PC-1500 line editor](pc1500-editor.md). `tools/cmp_editor.py` types the same keys at the BASIC prompt and in Forth, on the real ROM in Sail, and compares the LCD and the editor state of the ROM.
