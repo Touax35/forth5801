@@ -164,6 +164,7 @@ The emulator needs SDL3 and the ROM in `lhconf/rom/pc1500/PC-1500.ROM`.
 
 1. The LCD shows `NEW0?:CHECK`. Press **ON** (F12), then **DEL** (Delete). The BASIC prompt `>` appears. The cold start does not touch the kernel at 3800H.
 2. Type `CALL &3800` and press ENTER (type `&` on the host keyboard, or SHIFT then F6 on the PC-1500 keyboard). The LCD shows the banner.
+   The emulator translates the host keyboard. A character that needs SHIFT on the PC-1500, such as `:` or `!`, is sent as two key presses, SHIFT and then the key. The Shift key of the host is not the PC-1500 SHIFT key. Tab is.
 3. Use Forth as on the real machine. `BYE` returns to BASIC, and `CALL &3800` enters again with the dictionary as you left it.
 
 For a run without a window, use `--headless`, `--type`, `--max-cycles` and `--screen` of the emulator (see `sail5801/README.md`). Start the typed text with `\w\o\w\d\wNEW\n`, not `NEW0`: `NEW0` clears the RAM that holds the kernel. `tools/cmp_editor.py` is an example. It compares the line editor of Forth with the one of BASIC, key by key.
