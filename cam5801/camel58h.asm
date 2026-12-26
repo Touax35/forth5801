@@ -1187,6 +1187,9 @@ QUIT:
 	SJP	DOCOLON
 	.dw	L0,LP,STORE
 	.dw	R0,RPSTORE,LIT,0,STATE,STORE
+	.ifdef	PC1500
+	.dw	LIT,BREAK,LIT,BRKXT,STORE
+	.endif
 QUIT1:
 	.dw	TIB,DUP,TIBSIZE,ACCEPT
 	.ifdef	PC1500		; PC-1500: as the RUN mode of BASIC,
@@ -1718,6 +1721,7 @@ COLD:
 	.dw	TYPE
 	.ifdef	AUTOLOAD	; source text at AUTOLOAD?
 	.dw	LIT,AUTOLOAD,FETCH,QDUP,QBRANCH,COLD1
+	.dw	PAGE		; or its output waits after the banner
 	.dw	LIT,AUTOLOAD+2,SWOP,EVALLINES
 COLD1:
 	.endif

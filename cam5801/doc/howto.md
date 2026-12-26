@@ -131,7 +131,7 @@ The PC-1500 image needs a **CE-155 8 KB RAM module**, so that RAM runs from 3800
    make pc1500
    ```
    ```
-   camel58pc.bin: load at 0x3800, 7880 bytes (to 0x56C7); start with CALL &3800
+   camel58pc.bin: load at 0x3800, 8005 bytes (to 0x5744); start with CALL &3800
    ```
 
 2. **Put `camel58pc.bin` at 3800H** in the machine or in an emulator.
@@ -147,7 +147,7 @@ The PC-1500 image needs a **CE-155 8 KB RAM module**, so that RAM runs from 3800
    - The line editor is the one of BASIC: ◀ and ▶ move the cursor, a key typed on a character replaces it, INS and DEL (SHIFT ▶ and SHIFT ◀) insert and delete, CL clears the line. A line can have 80 characters, and the LCD scrolls over it.
    - ◀ or ▶ as the first key brings back the last line, to change it and run it again.
    - ↑, ↓, OFF, F1–F6, RCL, DEF and MODE do nothing while you type a line. A program gets them from `KEY`.
-   - When output fills the LCD, press any key to see more. `0 MORE !` turns the pause off.
+   - As with `PRINT` in BASIC, each line of output stays on the LCD until you press ENTER, when more output follows. `: T ." ONE" CR ." TWO" ; T` shows `ONE`, then `TWO` after ENTER. Output that fills the LCD waits too. ON stops a program that waits: the LCD shows `BREAK`, and the stack is empty, as after an error. `0 MORE !` turns the waiting off, as `WAIT 0` does in BASIC, and `1 MORE !` turns it on again. Only the last line then stays, so use it when you do not need to read the output.
    - Words are upper case.
 5. **Leave** with `BYE`, which returns to BASIC.
 
@@ -177,7 +177,7 @@ make quick                                    # includes the pc1500 test
 tools/runforth.sh ../../ucsim5801/build/src/sims/lh5801.src/ucsim_lh5801 camel58pt.ihx myinput.txt
 ```
 
-`camel58pt` runs the PC-1500 image on a **fake ROM** (`tests/pcstub.asm`) that follows the manual's contracts. The keys come from the input file: LF is ENTER, and any other byte is the key code (08H is ◀, 0CH is ▶, 18H is CL, ...). The fake ROM has a small stand-in for the BASIC line editor: characters go at the cursor, ◀ and ▶ move it, and the line does not scroll. Each `[…]` line in the output is what the LCD shows when Forth waits for the next line. Every "more" pause consumes one key from the file.
+`camel58pt` runs the PC-1500 image on a **fake ROM** (`tests/pcstub.asm`) that follows the manual's contracts. The keys come from the input file: LF is ENTER, and any other byte is the key code (08H is ◀, 0CH is ▶, 18H is CL, ...). The fake ROM has a small stand-in for the BASIC line editor: characters go at the cursor, ◀ and ▶ move it, and the line does not scroll. Each `[…]` line in the output is what the LCD shows when Forth waits for the next line. Output that waits for ENTER takes the keys of the file up to the next LF.
 
 To use a different RAM layout, for example a CE-161, override `KORG` and `EM` in a wrapper that includes `camel58pc.asm` (see the next section).
 
@@ -298,7 +298,7 @@ TIMEOUT=300 tools/runforth.sh ../../ucsim5801/build/src/sims/lh5801.src/ucsim_lh
 
 **PC-1500 I/O test.** `tests/pc1500.fth` is fed to `camel58pt.ihx`, the PC-1500 image with the fake ROM. Each `[…]` line is the LCD line when Forth waits after ENTER. `{gfx …}` and `{power off}` mark calls to `LCD-COL` and `POWER-OFF`.
 
-- Every "more" pause consumes one key from the file. Put a filler line such as `~` after output that overflows the LCD, or set `0 MORE !` first.
+- Output that waits for ENTER takes the keys of the file up to the next LF. Put an empty line in the file for each wait, or set `0 MORE !` first.
 - ENTER clears the LCD, so the `[…]` line shows only the output, or `>` when there is none.
 
 Refresh the golden file after reviewing the output:

@@ -89,8 +89,8 @@ State: block number, line 0..15, column 0..63 (variables in `vp-core.fs`).
 
 - RUN reads a line with `ACCEPT`, the line editor of the PC-1500 ROM, and
   runs `SH-EVAL` / `SH-INTERPRET` (`shell.fs`).
-- Output from `.`, `."`, `TYPE`, etc. is **captured** into the RUN line
-  (`capture.fs`), after the stack.
+- Output goes to the display, and each line waits for ENTER, as `PRINT` in
+  BASIC. The last line is copied to the RUN line, after the stack.
 - Errors **throw** to the shell instead of kernel `ABORT` where possible
   (`catch.fs`).
 

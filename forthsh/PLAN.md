@@ -103,14 +103,14 @@ Bundled by `tools/bundle.ps1` or `tools/bundle.sh` into `forthsh.fs`.
 
 ### Words forthsh uses (do not reimplement in src)
 
-- **Out:** `EMIT`, `TYPE`, `SPACE`, `SPACES`, `."`, `.`, stack print words (shadowed in `capture.fs` when in shell)
+- **Out:** `EMIT`, `TYPE`, `SPACE`, `SPACES`, `."`, `.`, stack print words (`.` `U.` `.S` are shadowed in `capture.fs`)
 - **In:** `KEY`, `KEY?`. EDIT uses a **silent** line build (no per-key `EMIT` for typing). RUN uses `ACCEPT`, with `EXITKEYS`, `ENDKEY` and `RESULT`
 - **Mem:** `C@`, `C!`, `CMOVE`, `FILL`, `VARIABLE`, `CREATE` … `ALLOT`
 - **Run:** `INTERPRET`, `STATE`, `DEPTH`: shell uses `SH-EVAL` / `SH-INTERPRET`
 
 ### `LINE26`: paint exactly 26 characters
 
-Implemented in `src/line26.fs`: row home (`0Dh` via `EMIT`), then `TYPE` +
+Implemented in `src/line26.fs`: row home (`0 0 AT-XY`), then `TYPE` +
 pad to 26 columns. `LN-BUF` composes the line. `LN-KEY` blinks the cursor
 using `KEY?` and `BLINK-RATE`.
 
@@ -170,7 +170,7 @@ is **not** bound to h/j/k/l.
 | 0 | `blocks.fs`, `LINE26` on hardware `EMIT` | Done in tree. Hardware verify per board |
 | 1 | Viewport, `VP-DO-KEY`, `FORTH-SHELL`, edit/save | Done (`vp-*`, `shell.fs`) |
 | 2 | RUN prefix, HELP, ERR, Ctrl-E from errors | Done (`shell.fs`) |
-| 3 | Blinking cursor, capture output, `catch.fs` | Done (`line26.fs`, `capture.fs`) |
+| 3 | Blinking cursor, output, `catch.fs` | Done (`line26.fs`, `capture.fs`) |
 | 4 | Line editor commands, search, undo, yank | Done (`vp-edit.fs`, `vp-nav.fs`) |
 
 **Smoke test** (simulator or target):

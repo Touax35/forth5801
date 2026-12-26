@@ -36,7 +36,7 @@ IMAGE = os.path.join(CAM, 'camel58pc.bin')
 
 # Cold start, then NEW (not NEW0: NEW0 clears the RAM that holds Forth).
 BASIC = r'\w\o\w\d\wNEW\n\w\w'
-# 0 MORE ! so that no "more" pause takes a key of the case.
+# 0 MORE ! so that no wait for ENTER takes a key of the case.
 FORTH = BASIC + r'CALL &3800\n\w\w\w\w0 MORE !\n\w\w\w'
 
 ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
