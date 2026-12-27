@@ -102,6 +102,18 @@ CLRLINE:
 	STA	(COL)
 	RTN
 
+; TERMINIT -- at the start: a blank LCD line, COL = 0.
+;   The terminal variables are in the image, so a
+;   second CALL finds those of the last session.  (SJP)
+TERMINIT:
+	LDI	A,#0
+	STA	(NLPEND)
+	STA	(OUTP)
+	STA	(ECHO)
+	STA	(KEYUP)
+	STA	(CURSH)
+	BCH	CLRLINE		; COL = 0, and its RTN
+
 ; OBADR -- X = OUTBUF + COL  (SJP), A is lost
 OBADR:	LDI	A,#<OUTBUF
 	REC
@@ -1098,6 +1110,9 @@ BASSV:	.ds	0x50+0x20+EDLEN
 	.db	3
 	.ascii	"BYE"
 BYE:	SJP	BASREST
+	.ifdef	BASPROG
+	SJP	BASNEW
+	.endif
 	LDA	(ENTRYS)
 	STA	XH
 	LDA	(ENTRYS+1)
@@ -1105,3 +1120,29 @@ BYE:	SJP	BASREST
 	STX	S
 	RTN
 ENTRYS:	.dw	0
+
+	.ifdef	BASPROG
+; BASNEW -- if the BASIC program starts below 4000H,
+;   in the RAM of Forth, give BASIC an empty program
+;   at BASPROG, as NEW does, but with no RAM check.
+;   On a board whose system RAM starts at 0 the
+;   pointer is 0000H, and NEW would write on the
+;   kernel.  A program that is elsewhere stays.  (SJP)
+BASNEW:	LDA	(PRGST)
+	CPI	A,#0x40
+	BCS	9$		; C=1: at 4000H or above
+	LDI	A,#>BASPROG
+	STA	(PRGST)
+	STA	(PRGEND)
+	STA	(PRGEDT)
+	LDI	A,#<BASPROG
+	STA	(PRGST+1)
+	STA	(PRGEND+1)
+	STA	(PRGEDT+1)
+	LDI	A,#0xFF		; end of the program
+	STA	(BASPROG)
+9$:	RTN
+PRGST	=	0x7865		; BASIC program: start
+PRGEND	=	0x7867		;   end
+PRGEDT	=	0x7869		;   edit position
+	.endif

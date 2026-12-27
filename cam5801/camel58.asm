@@ -131,6 +131,7 @@ RESET:
 	LDA	XL
 	STA	(ENTRYS+1)
 	SJP	BASSAVE		;  and the BASIC state
+	SJP	TERMINIT	;  the banner starts at column 0
 	.endif
 	LDI	S,#EM-1		; return stack: S = next free
 	LDI	UH,#>(EM-0x100)	; parameter stack empty

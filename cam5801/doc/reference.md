@@ -272,14 +272,14 @@ The input file is set with `set hw simif fin "path"`. `KEY` returns LF (0x0A) as
 
 | Address | Use |
 |---|---|
-| `0x3800` (`KORG`) | Kernel, 8005 bytes |
-| `0x5745` | First free byte (`HERE`). 1595 bytes of dictionary |
+| `0x3800` (`KORG`) | Kernel, 8027 bytes |
+| `0x575B` | First free byte (`HERE`). 1573 bytes of dictionary |
 | `0x5D80` | TIB |
 | `0x5E00` | User area |
 | `0x5F00` | `S0` |
 | `0x5FFF` | Return stack top (`R0` = `EM` = 0x6000) |
 
-`RESET` saves the S that BASIC's `CALL` came with. It also saves the BASIC state that the line editor changes: the system stack 7800H–784FH, 7880H–789FH and the input buffer 7BB0H–7BFFH (192 bytes). Then it empties the input buffer, so that the first ◀ does not bring back the `CALL` line. `BYE` puts the BASIC state back, restores S and does `RTN`. The kernel occupies the start of the BASIC program area, so a BASIC program stored there is overwritten.
+`RESET` saves the S that BASIC's `CALL` came with. It also saves the BASIC state that the line editor changes: the system stack 7800H–784FH, 7880H–789FH and the input buffer 7BB0H–7BFFH (192 bytes). Then it empties the input buffer, so that the first ◀ does not bring back the `CALL` line. `BYE` puts the BASIC state back, restores S and does `RTN`. In `camel58px`, when the BASIC program pointer (7865H) is below 4000H, in the RAM of Forth, `BYE` also gives BASIC an empty program at `BASPROG` = 40C5H, as `NEW` does, but with no RAM check. The kernel occupies the start of the BASIC program area, so a BASIC program stored there is overwritten.
 
 **Memory (Sail `--xram`, `camel58px`).** The extended RAM of the Sail emulator is a development option, not a real module: ME0 RAM at 0000H–3FFFH, 4800H–6FFFH and 8000H–BFFFH, with the internal 4000H–47FFH. The kernel is at 0000H (`CALL &0`), the dictionary follows it, and the TIB, user area and stacks are below `EM` = 7000H (TIB 6D80H, user area 6E00H). `AUTOLOAD` = 8000H: a length cell, then source text that `COLD` interprets.
 

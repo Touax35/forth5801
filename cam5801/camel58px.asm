@@ -15,4 +15,7 @@ EM	=	0x7000
 	.ifndef	AUTOLOAD
 AUTOLOAD =	0x8000
 	.endif
+; BYE gives BASIC an empty program at BASPROG when its program pointer is
+; in the RAM of Forth (below 4000H).
+BASPROG	=	0x40C5
 	.include "camel58pc.asm"

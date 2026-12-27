@@ -71,7 +71,9 @@ def screen(keys, cycles):
 # ---- the Tang Nano 20K board, through the control socket of kvm1500d.py ----
 
 NANO_DIR = os.path.join(os.path.dirname(HERE), '..', '..', 'nano', 'build', 'run')
-NANO_START = r'\o\d' + r'NEW\n\w\w' + r'CALL &0\n\w\w\w\w'
+# No NEW: the system RAM of the board is 0 after power-up, so NEW would write
+# its end mark (FFH) to 0000H, on Forth.
+NANO_START = r'\o\d\w' + r'CALL &0\n\w\w\w\w'
 NANO_BOOT = r'0 MORE !\n\w\w\w'
 ESC = {'o': 'ON', 'd': ['SHIFT', 'LEFT'], 'i': ['SHIFT', 'RIGHT'], 'l': 'LEFT',
        'r': 'RIGHT', 'c': 'CL', 'm': 'SML', 'p': 'MODE', 'n': 'ENTER',
