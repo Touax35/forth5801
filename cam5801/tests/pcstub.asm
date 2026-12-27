@@ -30,7 +30,7 @@
 ;                          (key scan II keeps Y)
 ;     D300H  (test only)   A+1 X+1 Y+1 U+1, C=1
 ;   The "LCD" is a 26-byte buffer.  Each time Forth
-;   waits for a key after ENTER (or at start), the
+;   waits for a key after ENTER or ON (or at start), the
 ;   stub prints the LCD line as  [....]  through
 ;   simif, so a transcript shows what the PC-1500
 ;   would display.  Keys come from the simif input
@@ -66,9 +66,11 @@ SBYEMSG: .ascii	"[back in BASIC]"
 	.db	0x0A
 ; key scan II
 SKEYW:	LDA	(STUBLAST)
+	CPI	A,#0x0E		; after ON too: it can end a program
+	BZS	5$
 	CPI	A,#0x0D
 	BZR	2$
-	LDI	A,#'p		; show the LCD line
+5$:	LDI	A,#'p		; show the LCD line
 	STA	(SIF)
 	LDI	A,#'[
 	STA	(SIF)

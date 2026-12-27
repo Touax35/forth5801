@@ -134,7 +134,11 @@ After ENTER, the display shows the stack and the output:
 |---------|---------|
 | 0 | Stack **depth** (`0`–`9`, or `+` if 10 or more) |
 | 1–6 | One stack item, right-justified (`######` if it does not fit) |
-| 8–25 | The end of the program output, or `>`, or `]` while compiling |
+| 8–25 | The last line of the program output, or `>`, or `]` while compiling |
+
+While a program runs, its output has the whole display. As with `PRINT` in BASIC, each line stays until you press ENTER when more output follows. So does a line that is followed by an error or by the editor. ON stops the program instead. `0 MORE !` turns the waiting off, and `1 MORE !` turns it on.
+
+If the last line is longer than 18 characters, it hides the stack. F5 then shows the stack.
 
 The first key you type clears the display. The line then has all 26 columns, and you type it as in the RUN mode of BASIC.
 
@@ -342,6 +346,7 @@ If **L** or `LOAD` fails, you see **ERR** (e.g. `-13 SQUAR ?`).
 | `-2` | `ABORT"` message |
 | `-1` | `ABORT` (`abort`) |
 | `-35` | Bad block number (`block?`) |
+| `-28` | Stopped with ON (`break`) |
 | `-256` | `LOAD` nested too deep (`load nesting`) |
 
 Other codes show as `error`. See `shell.fs` (`ERR-MSG`) for the full mapping.
