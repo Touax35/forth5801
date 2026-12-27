@@ -1,0 +1,11 @@
+# CALL &0 and BYE on the extended-RAM build.  POKE sets the BASIC program
+# pointer to 0000H, as on the Tang Nano 20K after power-up (Sail starts with
+# FFFFH).  BYE must return to BASIC and move the program to 40C5H (16581), so
+# that NEW leaves byte 0000H of the kernel at FDH (253): 253*100000+16581.
+# xram
+# cycles 400
+POKE &7865,0,0\n\w
+CALL &0\n\w\w\w\w
+BYE\n\w\w\w\w
+NEW\n\w\w
+PEEK &0*100000+PEEK &7865*256+PEEK &7866\n\w\w

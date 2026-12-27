@@ -11,6 +11,8 @@ text (26 characters) must equal NAME.expected.
 NAME.keys: lines that start with '#' are directives, the others are keys
 in the --type notation of sail5801 (\\n is ENTER, \\w waits).
   # cycles N      millions of CPU cycles to run (default 150)
+  # xram          the case starts in BASIC (ON, DEL, no NEW) with camel58px.bin
+                  at 0000H in the extended RAM, and starts Forth itself
   The key lines are joined without a newline: write \\n where ENTER is meant.
 
 Usage: tools/sailtest.py [-v] [--record] [--nano [--dir D]] [case ...]
@@ -24,8 +26,8 @@ Usage: tools/sailtest.py [-v] [--record] [--nano [--dir D]] [case ...]
             program in the RAM").  Each case presses ALL RESET, so the BASIC
             program in the board is lost.  A case takes about 20 s.
 Output: one "PASS target name" or "FAIL target name" line each.
-It needs sail5801 built (make build in sail5801) and camel58pc.bin
-(make pc1500).
+It needs sail5801 built (make build in sail5801), camel58pc.bin (make pc1500)
+and camel58px.bin (make pc1500x).
 """
 import glob
 import os
@@ -43,23 +45,35 @@ CASES = os.path.join(os.path.dirname(HERE), 'tests', 'sail')
 BOOT = ce.FORTH
 
 
+XIMAGE = os.path.join(os.path.dirname(HERE), 'camel58px.bin')
+XBOOT = r'\w\o\w\d\w'              # cold start to the BASIC prompt, no NEW
+
+
 def load(name):
-    cycles, keys = 150, ''
+    cycles, keys, xram = 150, '', False
     for line in open(os.path.join(CASES, name + '.keys')):
         line = line.rstrip('\n')
         if line.startswith('#'):
             w = line[1:].split()
             if w[:1] == ['cycles']:
                 cycles = int(w[1])
+            elif w == ['xram']:
+                xram = True
         else:
             keys += line
-    return keys, cycles
+    return keys, cycles, xram
 
 
-def screen(keys, cycles):
-    cmd = [ce.SAIL, '--headless', '--ce155', '--load', '0x3800,' + ce.IMAGE,
+def screen(keys, cycles, xram):
+    if xram:
+        setup = ['--xram', '--load', '0,' + XIMAGE]
+        keys = XBOOT + keys
+    else:
+        setup = ['--ce155', '--load', '0x3800,' + ce.IMAGE]
+        keys = BOOT + keys
+    cmd = [ce.SAIL, '--headless', *setup,
            '--max-cycles', str(cycles * 1000000), '--screen',
-           '--type', BOOT + keys, '-b', '0xC000,' + ce.ROM]
+           '--type', keys, '-b', '0xC000,' + ce.ROM]
     r = subprocess.run(cmd, capture_output=True, text=True)
     rows = [l for l in (r.stdout + r.stderr).splitlines()
             if l and set(l) <= set('#.')]
@@ -75,6 +89,7 @@ NANO_DIR = os.path.join(os.path.dirname(HERE), '..', '..', 'nano', 'build', 'run
 # its end mark (FFH) to 0000H, on Forth.
 NANO_START = r'\o\d\w' + r'CALL &0\n\w\w\w\w'
 NANO_BOOT = r'0 MORE !\n\w\w\w'
+NANO_XBOOT = r'\o\d\w'                # as XBOOT, after ALL RESET
 ESC = {'o': 'ON', 'd': ['SHIFT', 'LEFT'], 'i': ['SHIFT', 'RIGHT'], 'l': 'LEFT',
        'r': 'RIGHT', 'c': 'CL', 'm': 'SML', 'p': 'MODE', 'n': 'ENTER',
        '1': 'F1', '2': 'F2', '3': 'F3', '4': 'F4', '5': 'F5', '6': 'F6'}
@@ -149,8 +164,12 @@ class Nano:
 
 
 def nano_one(board, name):
-    keys, cycles = load(name)
+    keys, cycles, xram = load(name)
     board.reset()
+    if xram:
+        board.type(NANO_XBOOT + keys)
+        board.run(1.0)
+        return name, board.lcd(), cycles
     board.type(NANO_START)
     if board.lcd().strip() == '>':
         sys.exit('the board shows the BASIC prompt after CALL &0: it does not run a '
@@ -161,8 +180,8 @@ def nano_one(board, name):
 
 
 def one(name):
-    keys, cycles = load(name)
-    return name, screen(keys, cycles), cycles
+    keys, cycles, xram = load(name)
+    return name, screen(keys, cycles, xram), cycles
 
 
 def main(argv):
@@ -185,7 +204,7 @@ def main(argv):
         board = Nano(d)
         results = (nano_one(board, n) for n in names)
     else:
-        for p in (ce.SAIL, ce.IMAGE):
+        for p in (ce.SAIL, ce.IMAGE, XIMAGE):
             if not os.path.exists(p):
                 sys.exit('missing ' + p)
         results = ThreadPoolExecutor(max_workers=os.cpu_count() or 2).map(one, names)
