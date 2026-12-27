@@ -81,7 +81,7 @@ ESC = {'o': 'ON', 'd': ['SHIFT', 'LEFT'], 'i': ['SHIFT', 'RIGHT'], 'l': 'LEFT',
 class Nano:
     def __init__(self, dirname):
         import socket
-        host = os.path.abspath(os.path.join(os.path.dirname(HERE), '..', '..', 'kvm1500', 'host'))
+        host = os.path.abspath(os.path.join(os.path.dirname(HERE), '..', '..', 'nano', 'host'))
         sys.path.insert(0, host)
         import kvm1500proto as P
         import pc1500keys as K
