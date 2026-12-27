@@ -11,9 +11,10 @@
 ;   - EMIT prints at the current column (COL, 0..26)
 ;     with "one character display" (ED57H), keeping
 ;     the ROM cursor pointer (7875H) = COL*6.
-;   - Program output never clears the line by
-;     itself: after CR it goes on after a space.
-;     The first key you type after program output
+;   - After CR, the next output waits for ENTER, then
+;     clears the line and starts at column 0, as
+;     PRINT does in BASIC.  The last line stays as
+;     the result.  The first key you type after program output
 ;     clears the line.  ENTER at the end of an input
 ;     line clears the line too.
 ;   - As in the RUN mode of BASIC, there is no "ok":
@@ -24,8 +25,9 @@
 ;     the result in the line first (see OPCOPY).
 ;     OUTBUF keeps the text of the LCD line for it.
 ;   - When the line is full, output that is NOT the
-;     echo of a key waits for a key first if MORE is
-;     non-zero ("more" pause), then clears the line.
+;     echo of a key waits for ENTER too.  0 MORE !
+;     turns both waits off, as WAIT 0 in BASIC.
+;     ON stops the program that waits (ONBREAK).
 ;   - KEY uses "key scan II" (E243H), which waits for
 ;     a key; codes are ASCII except the control keys,
 ;     see KEY.
@@ -72,7 +74,6 @@ BASVAR	=	0x7880		; BASIC input and run state 7880H-789FH
 	.endm
 
 COL:	.db	0		; current column 0..LCDW
-LASTC:	.db	0		; last character displayed
 OUTP:	.db	1		; the line holds program output
 NLPEND:	.db	0		; a CR is pending
 ECHO:	.db	0		; next EMIT echoes a key
@@ -111,17 +112,37 @@ OBADR:	LDI	A,#<OUTBUF
 	STA	XH
 	RTN
 
+; HOLDLN -- keep the line on the LCD until ENTER,
+;   as PRINT does in BASIC, then clear it  (SJP)
+;   MORE = 0: no wait, as after WAIT 0 in BASIC.
+HOLDLN:	LDA	(MOREF)
+	ORA	(MOREF+1)
+	BZS	2$
+1$:	ROMCALL	R_KEYWAIT
+	CPI	A,#0x0D
+	BZS	2$
+	CPI	A,#0x0E		; ON: stop the program
+	BZR	1$
+	ANI	#(0xF00B),#0xFD	; reset PB7 (see KEY)
+	SJP	CLRLINE
+	LDA	(BRKXT)		; run the word in ONBREAK.  It does
+	STA	XH		;  not return: the return addresses
+	LDA	(BRKXT+1)	;  on S go when it resets RP
+	STA	XL
+	STX	P
+2$:	SJP	CLRLINE
+	RTN
+
 ; MKROOM -- make sure COL < LCDW  (SJP)
-;   if the line is full: "more" pause unless this
-;   is a key echo or MORE is 0, then clear the line.
+;   if the line is full: hold it, unless this is a
+;   key echo, then clear it.
 MKROOM:	LDA	(COL)
 	CPI	A,#LCDW
 	BCR	2$		; C=0: COL < LCDW, room left
 	LDA	(ECHO)
-	BZR	1$		; echo: no pause
-	LDA	(MOREF+1)
-	BZS	1$		; MORE off: no pause
-	ROMCALL	R_KEYWAIT	; wait for any key
+	BZR	1$		; echo: no wait
+	SJP	HOLDLN
+	RTN
 1$:	SJP	CLRLINE
 2$:	RTN
 
@@ -140,7 +161,6 @@ PUTCHR:	PSH	A
 	SJP	MKROOM
 	SJP	SETCUR
 	POP	A
-	STA	(LASTC)
 	PSH	A
 	SJP	OBADR		; the text of the LCD line
 	POP	A
@@ -154,9 +174,9 @@ PUTCHR:	PSH	A
 ; PREOUT -- before displaying characters  (SJP)
 ;   key echo:  if the line holds program output,
 ;              clear it (the user starts a new line)
-;   output:    after a pending CR, go on after a
-;              space (unless at column 0 or after
-;              a space)
+;   output:    after a pending CR, hold the line
+;              until ENTER, then clear it (unless it
+;              is empty)
 PREOUT:	LDA	(ECHO)
 	BZS	2$
 	LDA	(OUTP)
@@ -174,11 +194,7 @@ PREOUT:	LDA	(ECHO)
 	STA	(NLPEND)
 	LDA	(COL)
 	BZS	9$
-	LDA	(LASTC)
-	CPI	A,#0x20
-	BZS	9$
-	LDI	A,#0x20
-	SJP	PUTCHR
+	SJP	HOLDLN
 9$:	RTN
 
 ; EMITA -- EMIT the character in A  (SJP)
@@ -191,7 +207,15 @@ EMITA:	CPI	A,#0x0D		; CR or LF: pending new line
 	POP	A
 	CPI	A,#0x08		; backspace
 	BZS	5$
-	SJP	PUTCHR
+	CPI	A,#0x20
+	BZR	3$
+	LDA	(ECHO)		; a space after a full line is
+	BZR	2$		;  dropped: the one of . must
+	LDA	(COL)		;  not hold the line
+	CPI	A,#LCDW
+	BCS	6$
+2$:	LDI	A,#0x20
+3$:	SJP	PUTCHR
 	BCH	6$
 5$:	LDA	(COL)		; BS: one column back, blank it
 	BZS	6$
@@ -231,7 +255,7 @@ CR:	LDI	A,#1
 ; the ROM "n character display" (ED00H), at most up
 ; to the end of the LCD line per call; control
 ; characters go through EMIT.  Same line rules as
-; EMIT (pending CR, "more" pause).
+; EMIT (pending CR, full line).
 	HEAD	0
 	.db	4
 	.ascii	"TYPE"
@@ -286,7 +310,6 @@ TY2:	LDA	(TADR)
 	BCR	4$
 	CPI	A,#0x7F
 	BCS	4$
-	STA	(LASTC)
 	LDA	(TRUN)
 	INC	A
 	STA	(TRUN)
@@ -514,8 +537,45 @@ SCX:	.dw	0
 SCY:	.dw	0
 SCU:	.dw	0
 
-;Z MORE    -- a-addr   non-zero: pause when the
-;Z                     LCD line fills with output
+;Z BREAK    i*x --      R: j*x --  show BREAK and
+;Z                     return to the keyboard, as
+;Z                     ON does in BASIC
+	HEAD	0
+	.db	5
+	.ascii	"BREAK"
+BREAK:	SJP	DOCOLON
+	.dw	LIT,-1,XSQUOTE
+	.db	5
+	.ascii	"BREAK"
+	.dw	QABORT,EXIT
+
+;Z ONBREAK  -- a-addr   the xt that runs when ON
+;Z                     stops output that waits for
+;Z                     ENTER
+; The word must not return (BREAK, or one that
+; THROWs).  QUIT sets it to BREAK.
+	HEAD	0
+	.db	7
+	.ascii	"ONBREAK"
+ONBREAK: SJP	DOVAR
+BRKXT:	.dw	BREAK
+
+;Z LCD-LINE  -- c-addr u  the text of the LCD line,
+;Z                     up to the current column
+	HEAD	0
+	.db	8
+	.ascii	"LCD-LINE"
+LCDLINE: LDI	XH,#>OUTBUF
+	LDI	XL,#<OUTBUF
+	PUSHX
+	LDI	XH,#0
+	LDA	(COL)
+	STA	XL
+	PUSHX
+	NEXT
+
+;Z MORE    -- a-addr   non-zero: output waits for
+;Z                     ENTER before a new line
 	HEAD	0
 	.db	4
 	.ascii	"MORE"
@@ -533,6 +593,38 @@ MOREF:	.dw	1
 	.ascii	"CARET"
 CARET:	SJP	DOVAR
 CARETF:	.dw	1
+
+;Z EXITKEYS -- a-addr   0, or the address of a
+;Z                     counted list of key codes that
+;Z                     end ACCEPT, as ENTER does
+; A control key in the list always ends ACCEPT.  A
+; character ends it only as the first key of a line:
+; later, it is text.  The line typed so far is
+; returned, and stays in 7BB0H as the last line.
+	HEAD	0
+	.db	8
+	.ascii	"EXITKEYS"
+EXITKEYS: SJP	DOVAR
+EXITK:	.dw	0
+
+;Z ENDKEY  -- a-addr   the key that ended ACCEPT
+;Z                     (0DH = ENTER)
+	HEAD	0
+	.db	6
+	.ascii	"ENDKEY"
+ENDKEY:	SJP	DOVAR
+ENDK:	.dw	0
+
+;Z RESULT  -- a-addr   LCD column where the result
+;Z                     starts, for a space as the
+;Z                     first key of ACCEPT (OPCOPY)
+; A program that shows something to the left of the
+; result sets it.  26 = there is no result.
+	HEAD	0
+	.db	6
+	.ascii	"RESULT"
+RESULT:	SJP	DOVAR
+RESCOL:	.dw	0
 CURSH:	.db	0		; the _ is on the LCD
 
 ; CURON -- draw _ at COL for KEY, if CARET asks  (SJP)
@@ -649,8 +741,9 @@ KEY:	ANI	(CURSF),#0x7E	; no ROM blink cursor
 ; draws it with the cursor and the scroll window.
 ; On ENTER, KHOOK does not go back: it takes the
 ; line from 7BB0H, clears the LCD and returns to
-; Forth.  So the output of the line starts on a
-; blank LCD.
+; Forth.  The keys of EXITKEYS do the same, and
+; ENDKEY tells which key it was.  So the output of
+; the line starts on a blank LCD.
 ; After output, the loop starts in the mode BASIC
 ; has after it shows a result (7880H = 20H): the LCD
 ; keeps the output, the first character starts a new
@@ -745,7 +838,30 @@ KHOOK:	LDA	(OLDHF)		; read the key: through the old
 	STA	(KHFLG)
 	LDA	(KHKEY)
 	CPI	A,#0x0D
-	BZS	KENTER
+	BZR	7$
+	JMP	KENTER
+7$:	LDA	(EXITK)		; a key of the EXITKEYS list?
+	STA	XH
+	LDA	(EXITK+1)
+	STA	XL
+	ORA	(EXITK)
+	BZS	9$		; no list
+	LDA	(KHKEY)
+	CPI	A,#0x20
+	BCR	8$		; C=0: a control key
+	BII	(EDMODE),#0x40
+	BZR	9$		; a line is typed: text
+8$:	LIN	X		; count
+	STA	(KXCNT)
+10$:	LDA	(KXCNT)
+	BZS	9$
+	DEC	A
+	STA	(KXCNT)
+	LIN	X
+	CPA	(KHKEY)
+	BZR	10$
+	JMP	KENTER		; yes: end as ENTER does
+9$:	LDA	(KHKEY)
 	CPI	A,#0x20		; characters
 	BCS	5$
 	LDI	XH,#>KHPASS	; control keys that the ROM gets
@@ -772,9 +888,9 @@ KHPASS:	.db	0x01,0x02,0x08,0x0C,0x0E,0x18,0x1C,0x1D,0
 ; OPCOPY -- the first key after a result.  If it is
 ;   a space, put the result in the line first, as
 ;   BASIC does with an operator (CE5DH): the text of
-;   the LCD line without the spaces at its start and
-;   end.  Then the line is typed (7880H = 40H) and Y
-;   is the cursor, after the result, where the ROM
+;   the LCD line, from the column in RESULT, without
+;   the spaces at its start and end.  Then the line
+;   is typed (7880H = 40H) and Y is the cursor, after the result, where the ROM
 ;   puts the space.  Any other key (an operator too)
 ;   leaves Y alone: it starts a new line.  (SJP)
 OPCOPY:	LDA	(KHKEY)
@@ -784,12 +900,18 @@ OPCOPY:	LDA	(KHKEY)
 	STA	(OBS)
 	LDI	A,#0		; OBE = after the last non-space
 	STA	(OBE)
+	LDA	(RESCOL+1)	; from the column in RESULT
 	STA	(OBI)
-	LDI	XH,#>OUTBUF
-	LDI	XL,#<OUTBUF
+	LDI	A,#<OUTBUF
+	REC
+	ADC	(OBI)
+	STA	XL
+	LDI	A,#>OUTBUF
+	ADI	A,#0
+	STA	XH
 2$:	LDA	(OBI)
 	CPA	(COL)
-	BZS	4$
+	BCS	4$		; C=1: OBI >= COL
 	LIN	X
 	CPI	A,#0x20
 	BZS	3$
@@ -850,8 +972,11 @@ KCHAIN:	LDA	(OLDHV)
 	SPV
 1$:	STX	P
 
-; KENTER -- ENTER: back to Forth with the line
-KENTER:	LDA	(OLDHF)		; the old hook back
+; KENTER -- ENTER, or a key of EXITKEYS: back to
+;   Forth with the line
+KENTER:	LDA	(KHKEY)
+	STA	(ENDK+1)
+	LDA	(OLDHF)		; the old hook back
 	STA	(KHFLAG)
 	LDA	(OLDHV)
 	STA	(KHVEC)
@@ -886,9 +1011,7 @@ KENTER:	LDA	(OLDHF)		; the old hook back
 	STA	(ACCNT)
 	BCH	1$
 2$:	SJP	CLRLINE		; ENTER clears the LCD: the output
-	LDI	A,#0x20		;  of the line starts at column 0
-	STA	(LASTC)
-	LDI	A,#0
+	LDI	A,#0		;  of the line starts at column 0
 	STA	(OUTP)
 	STA	(NLPEND)
 	STA	(ECHO)
@@ -915,6 +1038,7 @@ OLDHF:	.db	0
 OLDHV:	.dw	0
 KHKEY:	.db	0
 KHFLG:	.db	0
+KXCNT:	.db	0
 
 ; BASSAVE -- at the start: keep the BASIC state that
 ;   the editor loop changes, for BYE, and start with

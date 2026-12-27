@@ -17,7 +17,7 @@ on it runs on camel58px. The tool
      compiled dictionary (ENDDICT..HERE). COLD then starts with forthsh in
      the dictionary;
   4. writes BOOT, the AUTOLOAD text for 8000H (length cell, then lines):
-     "0 MORE ! FORTH-SHELL", which camel58px's COLD interprets.
+     "FORTH-SHELL", which camel58px's COLD interprets.
 
 Usage: pc1500img.py CAMEL_DIR UCSIM IMAGE BOOT
 Load IMAGE at 0000H and BOOT at 8000H, then CALL &0 from BASIC.
@@ -31,7 +31,7 @@ from pathlib import Path
 
 ORDER = ["constants", "pc1500", "catch", "blocks", "line26", "vp-core",
          "vp-show", "vp-edit", "vp-nav", "vp-keys", "shell", "capture"]
-BOOT_LINE = "0 MORE ! FORTH-SHELL"
+BOOT_LINE = "FORTH-SHELL"
 EM = 0x7000                 # camel58px.asm
 UAREA = EM - 0x200          # user area: DP at +8, LATEST at +14
 TIB = EM - 0x280            # the dictionary must stay below
@@ -78,8 +78,8 @@ def strip_line(line):
 
 
 def pack(root):
-    # No "more" pause while compiling: on the fake ROM a pause takes the
-    # next character of the input.
+    # Output does not wait for ENTER while compiling: on the fake ROM the
+    # wait takes the next characters of the input.
     lines = ["0 MORE !"]
     for name in ORDER:
         text = (root / "src" / f"{name}.fs").read_text(encoding="ascii")

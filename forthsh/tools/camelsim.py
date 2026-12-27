@@ -33,6 +33,10 @@ class Abort(Exception):
     """Kernel ABORT: back to QUIT."""
 
 
+class Break(Exception):
+    """ON while output waits: run the word in ONBREAK."""
+
+
 class Stop(Exception):
     """The key script is exhausted."""
 
@@ -48,10 +52,12 @@ class Forth:
         self.width = width
         self.lcd = [" "] * width
         self.col = 0
+        self.newline = False
         self.keys = deque()
         self.feeder = None      # optional callable supplying keys instead
         self.frames = []        # display contents each time a key is read
         self.prims = []
+        self.last_line = ""
         self.xt = {}
         self.leaves = []
         self.sp, self.rp, self.ip = S0, R0, 0
@@ -150,13 +156,19 @@ class Forth:
         else:
             raise Abort(f"bad code field at {xt:04X}")
 
+    def step(self, xt):
+        try:
+            self.do_xt(xt)
+        except Break:
+            self.do_xt(self.get(self.onbreak))
+
     def run(self, xt):
         saved, self.ip = self.ip, 0
-        self.do_xt(xt)
+        self.step(xt)
         while self.ip:
             x = self.get(self.ip)
             self.ip += 2
-            self.do_xt(x)
+            self.step(x)
         self.ip = saved
 
     # parsing ---------------------------------------------------------------
@@ -244,15 +256,43 @@ class Forth:
                 raise Abort(f"{path}:{lineno}: {e}") from None
 
     # display and keyboard --------------------------------------------------
+    # The output rules of cam5801 on the PC-1500: a new line or a full line
+    # waits for ENTER (unless MORE is 0) and clears the display.
+    def hold(self):
+        if self.get(self.more):
+            while (k := self.key()) != self.ENTER:
+                if k == self.ON:
+                    self.page()
+                    raise Break
+        self.page()
+
+    def page(self):
+        self.lcd, self.col, self.newline = [" "] * self.width, 0, False
+
     def emit(self, c):
-        if c == 13:
-            self.col = 0
-        elif c == 10:
-            pass
-        else:
-            if self.col < self.width:
-                self.lcd[self.col] = chr(c)
-            self.col += 1
+        if c in (10, 13):
+            self.newline = True
+            return
+        if self.newline:
+            self.newline = False
+            if self.col:
+                self.hold()
+        if self.col == self.width:
+            if c == 32:
+                return
+            self.hold()
+        self.lcd[self.col] = chr(c)
+        self.col += 1
+
+    def at_xy(self, x):
+        self.col, self.newline = min(x, self.width), False
+
+    def lcd_line(self):
+        """( -- c-addr u ) The text up to the cursor, from a kernel buffer."""
+        for i, ch in enumerate(self.lcd):
+            self.m[self.outbuf + i] = ord(ch)
+        self.push(self.outbuf)
+        self.push(self.col)
 
     @property
     def display(self):
@@ -265,6 +305,57 @@ class Forth:
         if not self.keys:
             raise Stop
         return self.keys.popleft()
+
+    # The line editor of cam5801's ACCEPT, which is that of the PC-1500 ROM
+    # (cam5801/doc/pc1500-editor.md), with the key codes of constants.fs.
+    # The cursor blinks on a character on the PC-1500. Here it is a block.
+    LEFT, RIGHT, DEL, INS, CL, ENTER, ON = (
+        130, 131, 136, 137, 27, 13, 14)
+
+    def show_edit(self, line, cur):
+        cells = line + "_" if cur == len(line) else (
+            line[:cur] + "\x7f" + line[cur + 1:])
+        start = max(0, cur - (self.width - 1))
+        self.lcd = list(cells[start:start + self.width].ljust(self.width))
+
+    def accept(self, limit):
+        """The line typed; self.last_line keeps it for LEFT and RIGHT."""
+        exits = self.get(self.exitkeys)
+        exits = self.m[exits + 1:exits + 1 + self.m[exits]] if exits else b""
+        shown = self.display[self.get(self.result):].strip()
+        line, cur, typed = self.last_line, 0, False
+        while True:
+            k = self.key()
+            if k == self.ENTER or k in exits and (k < 32 or k > 126 or not typed):
+                break
+            if 32 <= k < 127:
+                if not typed:
+                    line = shown if k == 32 else ""
+                    cur = len(line)
+                if cur < 80:
+                    line = line[:cur] + chr(k) + line[cur + 1:]
+                    cur += 1
+            elif k == self.CL:
+                line, cur = "", 0
+            elif k in (self.LEFT, self.RIGHT) and not typed:
+                cur = len(line) if k == self.LEFT else 0
+            elif k == self.LEFT:
+                cur = max(0, cur - 1)
+            elif k == self.RIGHT:
+                cur = min(len(line), cur + 1)
+            elif k == self.DEL and typed:
+                line = line[:cur] + line[cur + 1:]
+            elif k == self.INS and typed and len(line) < 80:
+                line = line[:cur] + " " + line[cur:]
+            else:
+                continue            # the kernel drops the other keys
+            typed = True
+            self.show_edit(line, cur)
+        if typed:
+            self.last_line = line
+        self.set(self.endkey, k)
+        self.page()
+        return line[:limit] if typed else ""
 
     def key_q(self):
         if self.feeder:
@@ -585,9 +676,32 @@ class Forth:
 
         P("EMIT", lambda: self.emit(pop()))
         P("KEY", lambda: push(self.key()))
+        def accept():
+            n, a = pop(), pop()
+            line = self.accept(n).encode("latin-1")
+            self.m[a:a + len(line)] = line
+            push(len(line))
+
+        for name in ("EXITKEYS", "ENDKEY", "RESULT"):
+            setattr(self, name.lower(), self.header(name, DOVAR) + 2)
+            self.comma(0)
+        P("ACCEPT", accept)
+        def brk():
+            raise Abort("BREAK")
+
+        P("BREAK", brk)
+        self.onbreak = self.header("ONBREAK", DOVAR) + 2
+        self.comma(self.xt["BREAK"])
+        self.more = self.header("MORE", DOVAR) + 2
+        self.comma(0xFFFF)
+        self.outbuf = self.here
+        self.set(DP, self.here + self.width)
+        P("LCD-LINE", self.lcd_line)
+        P("PAGE", self.page)
+        P("AT-XY", lambda: (pop(), self.at_xy(pop())))
         P("KEY?", lambda: push(flag(self.key_q())))
         P("TYPE", type_)
-        P("CR", lambda: (self.emit(13), self.emit(10)))
+        P("CR", lambda: self.emit(13))
         P("SPACE", lambda: self.emit(32))
         P("SPACES", lambda: [self.emit(32) for _ in range(max(0, spop()))])
         P(".", dot)

@@ -39,7 +39,7 @@ import cmp_editor as ce                     # decode(), ROM, SAIL, IMAGE
 
 CASES = os.path.join(os.path.dirname(HERE), 'tests', 'sail')
 # NEW, not NEW0: NEW0 clears the RAM that holds Forth.  0 MORE ! so that
-# no "more" pause takes a key of the case.
+# no wait for ENTER takes a key of the case.
 BOOT = ce.FORTH
 
 

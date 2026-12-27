@@ -41,7 +41,7 @@ Fixed prefix + sliding window into the current 64-character source line.
 | Mode | Prefix width | Content cols | Example |
 |------|--------------|--------------|---------|
 | EDIT | 8 | 18 | `E*01:03 ` + `: SQUARE DUP * ;` |
-| RUN | 7 | 19 | `3    25>5 SQUARE .` (typing) |
+| RUN | 8 | 18 | `3     7 25` (before typing. The typed line has all 26) |
 | HELP | 6 | 20 | `?SQUAR` + help text |
 | ERR | 5 | 21 | `-13 SQUAR ?` |
 
@@ -103,14 +103,14 @@ Bundled by `tools/bundle.ps1` or `tools/bundle.sh` into `forthsh.fs`.
 
 ### Words forthsh uses (do not reimplement in src)
 
-- **Out:** `EMIT`, `TYPE`, `SPACE`, `SPACES`, `."`, `.`, stack print words (shadowed in `capture.fs` when in shell)
-- **In:** `KEY`, `KEY?`. RUN/EDIT use **silent** line build (no per-key `EMIT` for typing)
+- **Out:** `EMIT`, `TYPE`, `SPACE`, `SPACES`, `."`, `.`, stack print words (`.` `U.` `.S` are shadowed in `capture.fs`)
+- **In:** `KEY`, `KEY?`. EDIT uses a **silent** line build (no per-key `EMIT` for typing). RUN uses `ACCEPT`, with `EXITKEYS`, `ENDKEY` and `RESULT`
 - **Mem:** `C@`, `C!`, `CMOVE`, `FILL`, `VARIABLE`, `CREATE` … `ALLOT`
 - **Run:** `INTERPRET`, `STATE`, `DEPTH`: shell uses `SH-EVAL` / `SH-INTERPRET`
 
 ### `LINE26`: paint exactly 26 characters
 
-Implemented in `src/line26.fs`: row home (`0Dh` via `EMIT`), then `TYPE` +
+Implemented in `src/line26.fs`: row home (`0 0 AT-XY`), then `TYPE` +
 pad to 26 columns. `LN-BUF` composes the line. `LN-KEY` blinks the cursor
 using `KEY?` and `BLINK-RATE`.
 
@@ -143,10 +143,11 @@ navigation (see README table): 128–137 for arrows, Home, End, PgUp/PgDn,
 Del, Ins. Plus Enter 13, Esc 27, Tab 9, Backspace 8 / rubout 127, Ctrl-E 5,
 Ctrl-S 19.
 
-### RUN (`src/shell.fs` → `RUN-KEY`)
+### RUN (`src/shell.fs` → `RUN-READ`, `RUN-KEY`)
 
-Enter interprets. Up recalls history. Down/Esc clear line. Tab cycles stack
-display. Ctrl-E opens editor. H/? on ERR line for help.
+`ACCEPT` edits the line. Enter interprets it. Tab (F5) cycles the stack
+display and Ctrl-E (RCL) opens the editor: they end `ACCEPT` through
+`EXITKEYS`. H on the ERR line, as the first key, gives help.
 
 ### EDIT (`src/vp-keys.fs` → `VP-GLOBAL` + `VP-NAV-CMD`)
 
@@ -169,7 +170,7 @@ is **not** bound to h/j/k/l.
 | 0 | `blocks.fs`, `LINE26` on hardware `EMIT` | Done in tree. Hardware verify per board |
 | 1 | Viewport, `VP-DO-KEY`, `FORTH-SHELL`, edit/save | Done (`vp-*`, `shell.fs`) |
 | 2 | RUN prefix, HELP, ERR, Ctrl-E from errors | Done (`shell.fs`) |
-| 3 | Blinking cursor, capture output, `catch.fs` | Done (`line26.fs`, `capture.fs`) |
+| 3 | Blinking cursor, output, `catch.fs` | Done (`line26.fs`, `capture.fs`) |
 | 4 | Line editor commands, search, undo, yank | Done (`vp-edit.fs`, `vp-nav.fs`) |
 
 **Smoke test** (simulator or target):
@@ -193,7 +194,7 @@ slice from `VP-BUF` at `VP-HS` → `LINE26` via `LN-SHOW`.
 
 | Risk | Mitigation |
 |------|------------|
-| 26 cols tight for RUN | Depth + one stack item + typing tail. Output captured before `ok` |
+| 26 cols tight for RUN | Depth + one stack item + output, until the first key. Then the typed line has the whole display |
 | Long source lines | Horizontal scroll via `VP-HS` |
 | No BLOCK in cam80 | `blocks.fs` + `BLK-READ`/`BLK-WRITE` |
 | Kernel `ABORT` vs shell | `catch.fs`. Re-enter with `FORTH-SHELL` (README limitations) |

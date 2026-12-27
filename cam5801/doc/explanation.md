@@ -166,11 +166,12 @@ Because the ROM routines use X, Y and U freely, each call saves the IP (Y) and d
 
 The interesting part is the **display: one line of 26 characters**. CamelForth assumes a scrolling terminal: it echoes input, prints results, then `ok`, and uses `CR` freely. On one line, a naive mapping would wipe each result as soon as the next `CR` or `ok` arrived. `camel58p.asm` uses these rules instead:
 
-- **Output never clears the line by itself.** A `CR` only records that a new line is due, and the next output character is preceded by a space. So `7 SQ . 8 .` leaves `49 8` on the LCD.
+- **Each line waits for ENTER, as after `PRINT` in BASIC.** A `CR` only records that a new line is due. When the next output comes, Forth holds the line until ENTER, then clears it. So you can read every line, and the last one stays as the result without a wait. Output without `CR` stays on one line: `7 SQ . 8 .` leaves `49 8` on the LCD.
 - **ENTER clears it.** When you press ENTER at the end of an input line, `ACCEPT` clears the LCD. So the output of the line starts at column 0, and `QUIT` prints no space after `ACCEPT`.
 - **No `ok`: the RUN mode of BASIC.** `QUIT` prints no `ok`. The output of a line stays on the LCD as the result of a BASIC statement does: `1 2 + .` leaves `3`. A line without output, such as `: SQ DUP * ;`, shows the `>` prompt of BASIC.
 - **Typing clears it.** The first character that you type after program output clears the line. You therefore see the result of your last command until you start the next one. In `ACCEPT` the ROM editor does this. For a program that echoes `KEY` with `EMIT`, `KEY` marks the key as about to be echoed, and the echo clears the line.
-- **Overflow pauses.** When program output reaches column 26, Forth waits for a key (the classic "more" prompt), then continues on a fresh line. Typing never pauses. `MORE` turns the pause off, for example around `WORDS`.
+- **ON stops a program that waits.** The wait reads the keys itself, so it can run the word in `ONBREAK` when it sees ON. By default that is `BREAK`, which shows `BREAK` and returns to the keyboard as an error does. ON does not stop a program that is running without a wait.
+- **A full line waits too.** When program output goes past column 26, Forth holds the line until ENTER, then goes on at column 0. Spaces that follow a full line are dropped, so the space that `.` prints does not cause a wait. Typing never waits. `0 MORE !` turns both waits off, like `WAIT 0` in BASIC, for example around `WORDS`.
 - **Forth keeps its own column.** The ROM cursor wraps to 0 after the last column, so it cannot tell a full line from an empty one.
 
 ### Why ACCEPT runs the line editor of BASIC
@@ -187,7 +188,7 @@ The ROM has no line-input routine that a program can call. The editor is a part 
 Three details keep it the same as BASIC and safe for Forth:
 
 - After a result, BASIC goes on with the result when the first key is an operator (`+ - * / ^ = < >`): `PRINT 5`, then `+`, gives `5+`. The ROM takes the result from its own number register, so it would put a BASIC number into a Forth line. So for the first character `KHOOK` clears bit 5 of 7880H, and every key starts a new line, an operator too. Only a space is different, because Forth words are separated by spaces. A space as the first key puts the Forth result in the line: the text of the LCD line, without the spaces at its start and end, then the space, with the cursor after it. `5 4 . .` shows `4 5`. Then a space gives the line `4 5 `, and `+ .` and ENTER show `9`. To keep the text, `EMIT` and `TYPE` write each character that they show into `OUTBUF` too.
-- `KHOOK` drops the keys that start BASIC actions: ↑, ↓, OFF, F1–F6, RCL, DEF and MODE.
+- `KHOOK` drops the keys that start BASIC actions: ↑, ↓, OFF, F1–F6, RCL, DEF and MODE. A program can ask for some of them with `EXITKEYS`: they then end `ACCEPT`, and `ENDKEY` tells which key it was. `forthsh` uses this for RCL and F5.
 - The loop sets S to 784FH, where the return address of BASIC's `CALL` is. Forth's own stacks are at the top of its RAM, so they are safe. But `BYE` must find BASIC as it was, so `RESET` saves the system stack, 7880H–789FH and the buffer 7BB0H, and `BYE` puts them back.
 
 The PC-1500 editor of the ROM is described in more detail in [the PC-1500 line editor](pc1500-editor.md). `tools/cmp_editor.py` types the same keys at the BASIC prompt and in Forth, on the real ROM in Sail, and compares the LCD and the editor state of the ROM.

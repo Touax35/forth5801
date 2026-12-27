@@ -20,7 +20,9 @@
 ;                          a character key goes at the
 ;                          cursor in 7BB0H (over the old
 ;                          one), LEFT and RIGHT move the
-;                          cursor, other keys do nothing;
+;                          cursor, or bring back the last
+;                          line as the first key; other
+;                          keys do nothing;
 ;                          the line is shown from column 0
 ;                          (no scrolling), on the LCD and in
 ;                          7A08H, the cursor cell in 787BH.
@@ -28,7 +30,7 @@
 ;                          (key scan II keeps Y)
 ;     D300H  (test only)   A+1 X+1 Y+1 U+1, C=1
 ;   The "LCD" is a 26-byte buffer.  Each time Forth
-;   waits for a key after ENTER (or at start), the
+;   waits for a key after ENTER or ON (or at start), the
 ;   stub prints the LCD line as  [....]  through
 ;   simif, so a transcript shows what the PC-1500
 ;   would display.  Keys come from the simif input
@@ -64,9 +66,11 @@ SBYEMSG: .ascii	"[back in BASIC]"
 	.db	0x0A
 ; key scan II
 SKEYW:	LDA	(STUBLAST)
+	CPI	A,#0x0E		; after ON too: it can end a program
+	BZS	5$
 	CPI	A,#0x0D
 	BZR	2$
-	LDI	A,#'p		; show the LCD line
+5$:	LDI	A,#'p		; show the LCD line
 	STA	(SIF)
 	LDI	A,#'[
 	STA	(SIF)
@@ -268,6 +272,11 @@ SEDLP:	LDI	S,#0x784F
 	STA	(SEDPTR)
 	BII	(0x7880),#0x40	; a new line?
 	BZR	2$
+	LDA	(SEDKEY)
+	CPI	A,#0x08
+	BZS	20$
+	CPI	A,#0x0C
+	BZS	21$
 	CPI	A,#0x20		;  only a character starts one
 	BCR	1$
 	LDI	A,#0x40
@@ -338,6 +347,16 @@ SEDLP:	LDI	S,#0x784F
 	LDA	(SEDPTR)
 	STA	YL
 	JMP	1$
+20$:	LDA	YL		; LEFT after a result: the last
+	STA	XL		;  line, cursor on its 0DH (Y is
+	LDI	XH,#0x7B	;  just after it)
+	DEC	X
+	BCH	22$
+21$:	LDI	XH,#>0x7BB0	; RIGHT: cursor on its first
+	LDI	XL,#<0x7BB0	;  character
+22$:	LDI	A,#0x40
+	STA	(0x7880)
+	JMP	12$
 SEDPTR:	.db	0
 SEDKEY:	.db	0
 SEDSHW:	.db	0
