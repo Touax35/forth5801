@@ -8,6 +8,7 @@ DECIMAL
  8 CONSTANT PREFIX-WIDTH        \ EDIT: "E*01:03 "
 DISPLAY-WIDTH PREFIX-WIDTH - CONSTANT VIEW-WIDTH
  7 CONSTANT RUN-PREFIX          \ RUN:  depth digit + 6-char stack item
+RUN-PREFIX 1+ CONSTANT RUN-OUT \ RUN:  column of the output, after a space
  5 CONSTANT ERR-PREFIX          \ ERR:  "-13 "  + space
  6 CONSTANT HELP-PREFIX         \ HELP: "?" + 5-char name
 

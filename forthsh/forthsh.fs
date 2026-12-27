@@ -8,6 +8,7 @@ DECIMAL
  8 CONSTANT PREFIX-WIDTH        \ EDIT: "E*01:03 "
 DISPLAY-WIDTH PREFIX-WIDTH - CONSTANT VIEW-WIDTH
  7 CONSTANT RUN-PREFIX          \ RUN:  depth digit + 6-char stack item
+RUN-PREFIX 1+ CONSTANT RUN-OUT \ RUN:  column of the output, after a space
  5 CONSTANT ERR-PREFIX          \ ERR:  "-13 "  + space
  6 CONSTANT HELP-PREFIX         \ HELP: "?" + 5-char name
 
@@ -112,10 +113,11 @@ RAM-BLOCKS #BLOCKS !
 \ One-line display: compose 26 characters in LN-BUF, paint with LINE26.
 \ Output goes only through the kernel EMIT and TYPE.
 
-13 CONSTANT LINE-HOME-CHAR      \ camel80d EMIT: 0Dh = column 0, no newline
+\ A full line of 26 characters from column 0 never waits for ENTER.
+: LINE-HOME ( -- )  0 0 AT-XY ;
 
 : LINE26 ( c-addr u -- )
-  LINE-HOME-CHAR EMIT
+  LINE-HOME
   DISPLAY-WIDTH MIN 0 MAX  DUP >R TYPE
   DISPLAY-WIDTH R> - SPACES ;
 
@@ -525,14 +527,16 @@ CREATE PR-STR  2 CELLS ALLOT
 : VP-LOOP ( -- )                 \ edit until Esc, Q, Ctrl-E, L or H
   0 VP-QUIT !  0 VP-WANT !  0 VP-TYPING !  0 VP-COUNT !
   BEGIN VP-SHOW LN-KEY VP-DO-KEY VP-QUIT @ UNTIL ;
-\ FORTH-SHELL: the RUN line. Input is collected silently with KEY (as
-\ ACCEPT does, without per-key EMIT) and interpreted by SH-EVAL, which
-\ reports errors through THROW instead of the kernel ABORT.
+\ FORTH-SHELL: the RUN line. ACCEPT reads the line: on the PC-1500 it is
+\ the line editor of the ROM, so typing works as in the RUN mode of BASIC.
+\ SH-EVAL interprets the line and reports errors through THROW instead of
+\ the kernel ABORT.
 
  -1 CONSTANT E-ABORT
  -2 CONSTANT E-ABORTQ
  -4 CONSTANT E-UNDERFLOW
 -13 CONSTANT E-UNDEFINED
+-28 CONSTANT E-BREAK           \ ON while output waits for ENTER
 -256 CONSTANT E-NEST            \ LOAD nested deeper than LOAD-MAX
 
 VARIABLE SH-ACTIVE   0 SH-ACTIVE !
@@ -540,24 +544,23 @@ VARIABLE SH-STATE    0 SH-STATE !    \ 0 = RUN, 1 = ERR, 2 = HELP
 VARIABLE SH-REQ      0 SH-REQ !      \ 1 = open the editor
 VARIABLE SH-EXIT     0 SH-EXIT !
 VARIABLE SH-ERR      0 SH-ERR !
+VARIABLE SH-ONBREAK  0 SH-ONBREAK !  \ the ONBREAK of the kernel
 VARIABLE SH-HELPREQ  0 SH-HELPREQ !
 CREATE SH-ERRWORD  32 ALLOT     0 SH-ERRWORD C!
 CREATE ABORT-MSG  2 CELLS ALLOT  0 0 ABORT-MSG 2!
 VARIABLE ERR-BLK     0 ERR-BLK !     \ block and line of a LOAD error, 0 = none
 VARIABLE ERR-LIN     0 ERR-LIN !
 
-\ Output of evaluated code, captured by the words in capture.fs
-VARIABLE OUT-ON      0 OUT-ON !
-CREATE OUT-BUF  LINE-SIZE ALLOT
+\ The last line that the evaluated code put on the display, without the
+\ spaces at its end. The kernel shows the output and holds each line until
+\ ENTER. The last line is copied here, to show it as the result.
+CREATE OUT-BUF  DISPLAY-WIDTH ALLOT
 VARIABLE OUT-LEN     0 OUT-LEN !
 
 : OUT-CLEAR ( -- )  0 OUT-LEN ! ;
-: OUT-C ( c -- )
-  DUP BL < IF DROP BL THEN
-  OUT-LEN @ LINE-SIZE = IF
-    OUT-BUF 1+ OUT-BUF LINE-SIZE 1- CMOVE  -1 OUT-LEN +!
-  THEN
-  OUT-BUF OUT-LEN @ + C!  1 OUT-LEN +! ;
+: OUT-TAKE ( -- )
+  LCD-LINE -TRAILING DUP OUT-LEN !  OUT-BUF SWAP CMOVE ;
+: OUT-HOLD ( -- )  CR [CHAR] - EMIT ;   \ hold it until ENTER
 
 \ Interpreter
 : SH-NOTE ( c-addr -- c-addr )  DUP COUNT 31 MIN SH-ERRWORD >COUNTED ;
@@ -614,7 +617,7 @@ VARIABLE LOAD-DEPTH  0 LOAD-DEPTH !
 
 \ Top-level evaluation of one RUN line
 : SH-FAILED ( n -- )
-  SH-ERR !  0 STATE !  0 OUT-ON !  0 LOAD-DEPTH !  1 SH-STATE !
+  SH-ERR !  0 STATE !  0 LOAD-DEPTH !  1 SH-STATE !
   ERR-BLK @ IF
     ERR-BLK @ ERR-LIN @ VP-GOTO  0 VP-COL !
     SH-ERRWORD COUNT FS-SET
@@ -624,9 +627,12 @@ VARIABLE LOAD-DEPTH  0 LOAD-DEPTH !
 
 : SH-RUN ( i*x c-addr u -- j*x )
   0 ERR-BLK !  0 SH-HELPREQ !  0 SH-STATE !  OUT-CLEAR
-  -1 OUT-ON !  ['] SH-EVAL CATCH  0 OUT-ON !
-  ?DUP IF >R 2DROP R> SH-FAILED EXIT THEN
-  SH-HELPREQ @ IF 2 SH-STATE ! THEN ;
+  PAGE  ['] SH-EVAL CATCH  OUT-TAKE
+  ?DUP IF >R 2DROP R> SH-FAILED THEN
+  SH-HELPREQ @ SH-STATE @ 0= AND IF 2 SH-STATE ! THEN
+  \ the display goes to an error, help or the editor: show the output first
+  \ (ON ends this wait as ENTER does)
+  OUT-LEN @ IF SH-STATE @ SH-REQ @ OR IF ['] OUT-HOLD CATCH DROP THEN THEN ;
 
 \ HELP: the definition line in the blocks, else what the dictionary knows
 CREATE HELP-BUF  20 ALLOT
@@ -678,15 +684,19 @@ VARIABLE NEAR-LEN
     S" ? near " HELP-SET  NEAR-NFA @ COUNT 127 AND HELP-ADD
   ELSE S" ? not found" HELP-SET THEN ;
 
-\ Display.  RUN:  3    25>5 SQUARE .     ERR: -13 SQUAR ?
+\ Display before a line is typed. The first key clears it.
+\           RUN:  3     7 25             ERR: -13 SQUAR ?
 \           HELP: ?SQUA( n -- n*n ) DUP *
 VARIABLE RUN-D       0 RUN-D !       \ user stack depth at display time
 VARIABLE RUN-PICK    0 RUN-PICK !    \ stack item shown, 0 = top
 80 CONSTANT RUN-MAX
 CREATE RUN-BUF  RUN-MAX ALLOT
 VARIABLE RUN-LEN     0 RUN-LEN !
-CREATE RUN-HIST  RUN-MAX ALLOT
-VARIABLE RUN-HLEN    0 RUN-HLEN !
+
+\ Keys that end ACCEPT without running the line, for EXITKEYS. H is only
+\ on the ERR line, where it gives help as the first key.
+CREATE RUN-EXITS  2 C, K-CTRL-E C, K-TAB C,
+CREATE ERR-EXITS  3 C, K-CTRL-E C, K-TAB C, CHAR H C,
 
 : RUN-ITEM ( k -- x )  RUN-D @ SWAP - CELLS S0 SWAP - @ ;
 
@@ -696,24 +706,21 @@ VARIABLE RUN-HLEN    0 RUN-HLEN !
     RUN-PICK @ RUN-ITEM N>S RUN-PREFIX 1- LN-RJUST
   ELSE RUN-PREFIX 1- LN-SPACES THEN ;
 
-: RUN-PROMPT-CHAR ( -- c )
-  RUN-PICK @ ?DUP IF [CHAR] 0 + ELSE [CHAR] > THEN ;
+\ After the stack, one space, then the last line of the output. If it does
+\ not fit there, it has the whole display, and F5 shows the stack. Without
+\ output: the > prompt, ] inside a definition, or #n for stack item n.
+: RUN-RESULT? ( -- f )           \ true when the output is shown
+  OUT-LEN @ 0= 0=  RUN-PICK @ 0= AND ;
 
-: OUT-SEP ( -- n )               \ 1 when output needs a space before "ok"
-  OUT-LEN @ IF OUT-BUF OUT-LEN @ + 1- C@ BL <> 1 AND ELSE 0 THEN ;
+: RUN-WIDE? ( -- f )             \ true when the output hides the stack
+  RUN-RESULT? OUT-LEN @ DISPLAY-WIDTH RUN-OUT - > AND ;
 
 : RUN-SHOW-LINE ( -- )
-  RUN-PREFIX
-  RUN-LEN @ IF
-    RUN-PROMPT-CHAR LN-C
-    RUN-BUF RUN-LEN @ DISPLAY-WIDTH 1- LN-POS @ - LN-TAIL
-  ELSE
-    OUT-BUF OUT-LEN @ DISPLAY-WIDTH 4 - OUT-SEP - LN-POS @ - LN-TAIL
-    OUT-SEP IF BL LN-C THEN
-    STATE @ IF S"  ]" ELSE S" ok" THEN LN-TYPE
-    RUN-PROMPT-CHAR LN-C
-  THEN
-  LN-POS @ LN-CUR ! ;
+  RUN-WIDE? IF OUT-BUF OUT-LEN @ LN-TYPE EXIT THEN
+  RUN-PREFIX BL LN-C
+  RUN-RESULT? IF OUT-BUF OUT-LEN @ LN-TYPE EXIT THEN
+  RUN-PICK @ ?DUP IF [CHAR] # LN-C [CHAR] 0 + LN-C EXIT THEN
+  STATE @ IF [CHAR] ] ELSE [CHAR] > THEN LN-C ;
 
 : ERR-MSG ( n -- c-addr u )
   DUP E-UNDEFINED = IF DROP S" ?" EXIT THEN
@@ -721,6 +728,7 @@ VARIABLE RUN-HLEN    0 RUN-HLEN !
   DUP E-ABORTQ    = IF DROP ABORT-MSG 2@ EXIT THEN
   DUP E-ABORT     = IF DROP S" abort" EXIT THEN
   DUP E-BLOCK     = IF DROP S" block?" EXIT THEN
+  DUP E-BREAK     = IF DROP S" break" EXIT THEN
   DUP E-NEST      = IF DROP S" load nesting" EXIT THEN
   DROP S" error" ;
 
@@ -754,19 +762,26 @@ VARIABLE RUN-HLEN    0 RUN-HLEN !
 : VP-EDIT ( blk -- )  0 VP-GOTO  0 VP-COL !  E ;
 : EXIT-SHELL ( -- )  -1 SH-EXIT ! ;
 
-\ RUN keys
-: RUN-FIELD ( -- )  RUN-BUF RUN-MAX RUN-LEN FLD-USE ;
+\ Reading and running a line
+: RUN-RESULT-COL ( -- n )        \ where a space as the first key finds the
+  SH-STATE @ 0= RUN-RESULT? AND  \ result to go on with, 26 = no result
+  IF RUN-WIDE? IF 0 ELSE RUN-OUT THEN ELSE DISPLAY-WIDTH THEN ;
+
+\ The settings are for this ACCEPT only: a program may use ACCEPT too.
+: RUN-READ ( -- c )              \ the line to RUN-BUF; c = the key that ended it
+  SH-STATE @ 1 = IF ERR-EXITS ELSE RUN-EXITS THEN EXITKEYS !
+  RUN-RESULT-COL RESULT !
+  RUN-BUF RUN-MAX ACCEPT RUN-LEN !
+  0 EXITKEYS !  0 RESULT !  ENDKEY @ ;
 
 : RUN-ENTER ( -- )
+  0 SH-STATE !  0 RUN-PICK !
   RUN-LEN @ 0= IF EXIT THEN
-  RUN-BUF RUN-HIST RUN-LEN @ CMOVE  RUN-LEN @ RUN-HLEN !
-  RUN-BUF RUN-LEN @  0 RUN-LEN !  0 RUN-PICK !
+  RUN-BUF RUN-LEN @  0 RUN-LEN !
   SH-RUN ;
 
-: RUN-RECALL ( -- )
-  RUN-HIST RUN-BUF RUN-HLEN @ CMOVE  RUN-HLEN @ RUN-LEN !  0 SH-STATE ! ;
-
-: RUN-NEXT-PICK ( -- )           \ Tab: show the next stack item, up to 9
+: RUN-NEXT-PICK ( -- )           \ F5 or Tab: show the next stack item, up to 9
+  RUN-WIDE? IF OUT-CLEAR EXIT THEN
   DEPTH 10 MIN RUN-PICK @ 1+ TUCK > AND RUN-PICK ! ;
 
 : SH-OPEN-EDITOR ( -- )
@@ -778,26 +793,15 @@ VARIABLE RUN-HLEN    0 RUN-HLEN !
 : SH-HELP-ERROR ( -- )
   SH-ERRWORD COUNT HELP-NAME >COUNTED  HELP-COMPUTE  2 SH-STATE ! ;
 
+\ RUN-LEN counts the line typed so far when a key other than ENTER ends
+\ ACCEPT. It is not run; LEFT or RIGHT brings it back.
 : RUN-KEY ( c -- )
   DUP K-CTRL-E = IF DROP SH-OPEN-EDITOR EXIT THEN
-  DUP K-UP     = IF DROP RUN-RECALL EXIT THEN
-  SH-STATE @ IF
-    DUP K-ESC = OVER K-ENTER = OR IF DROP 0 SH-STATE ! EXIT THEN
-    SH-STATE @ 1 = IF
-      DUP [CHAR] H = OVER [CHAR] ? = OR IF DROP SH-HELP-ERROR EXIT THEN
-    THEN
-    0 SH-STATE !
-  THEN
-  DUP K-ENTER = IF DROP RUN-ENTER EXIT THEN
-  DUP K-ESC = IF
-    DROP RUN-LEN @ IF 0 RUN-LEN ! ELSE OUT-CLEAR 0 RUN-PICK ! THEN EXIT
-  THEN
-  DUP K-DOWN = IF DROP 0 RUN-LEN ! EXIT THEN
-  DUP K-TAB  = IF DROP RUN-NEXT-PICK EXIT THEN
-  RUN-FIELD FLD-KEY IF EXIT THEN
-  DROP ;
+  DUP K-TAB    = IF DROP 0 SH-STATE ! RUN-NEXT-PICK EXIT THEN
+  K-ENTER      = IF RUN-ENTER EXIT THEN
+  SH-HELP-ERROR ;                \ H on the ERR line
 
-\ The editor runs between RUN keys; L and H in the editor come back here
+\ The editor runs between two lines; L and H in the editor come back here
 : SH-LOAD-SCR ( -- )             \ type "n LOAD" into the RUN line and run it
   VP-SCR @ 0 <# #S #>  DUP RUN-LEN !  RUN-BUF SWAP CMOVE
   S"  LOAD" RUN-BUF RUN-LEN @ + SWAP DUP RUN-LEN +! CMOVE
@@ -810,37 +814,29 @@ VARIABLE RUN-HLEN    0 RUN-HLEN !
 
 : SH-SERVE ( -- )  BEGIN SH-REQ @ WHILE 0 SH-REQ ! SH-EDIT REPEAT ;
 
-: SH-STEP ( i*x -- j*x )  SH-SERVE SH-SHOW LN-KEY RUN-KEY ;
+: SH-STEP ( i*x -- j*x )  SH-SERVE SH-SHOW LN-SHOW RUN-READ RUN-KEY ;
 
 VARIABLE SH-RP  0 SH-RP !        \ RP@ at entry; deeper means nested
+
+: SH-BREAK ( -- )  E-BREAK THROW ;
 
 : FORTH-SHELL ( -- )             \ also restarts after a kernel ABORT
   SH-ACTIVE @ IF RP@ SH-RP @ U< IF EXIT THEN THEN
   RP@ SH-RP !  0 HANDLER !  0 LOAD-DEPTH !  0 STATE !
   -1 SH-ACTIVE !  0 SH-EXIT !  0 SH-STATE !  0 SH-REQ !
-  0 RUN-LEN !  0 RUN-PICK !  0 OUT-ON !  OUT-CLEAR
+  0 RUN-LEN !  0 RUN-PICK !  OUT-CLEAR
+  ONBREAK @ SH-ONBREAK !  ['] SH-BREAK ONBREAK !
   BEGIN
     ['] SH-STEP CATCH
     ?DUP IF 0 ERR-BLK !  0 SH-ERRWORD C!  SH-FAILED THEN
   SH-EXIT @ UNTIL
-  0 SH-ACTIVE ! ;
+  SH-ONBREAK @ ONBREAK !  0 SH-ACTIVE ! ;
 \ Load last. These names shadow kernel words for code compiled from
-\ here on. While the shell evaluates a line, output is collected for the
-\ RUN line; otherwise it goes to the kernel words unchanged. Kernel
-\ words compiled earlier (WORDS, kernel ABORT) are not affected.
-
-: EMIT ( c -- )  OUT-ON @ IF OUT-C ELSE EMIT THEN ;
-: TYPE ( c-addr u -- )
-  OUT-ON @ IF
-    BEGIN DUP WHILE OVER C@ OUT-C 1 /STRING REPEAT 2DROP
-  ELSE TYPE THEN ;
-: CR ( -- )  OUT-ON @ IF BL OUT-C ELSE CR THEN ;
-: SPACE ( -- )  BL EMIT ;
-: SPACES ( n -- )  BEGIN DUP 0 > WHILE SPACE 1- REPEAT DROP ;
+\ here on. The kernel . and U. ABORT on an empty stack, which would leave
+\ the shell. Here, SH-WORD reports it.
 : U. ( u -- )  0 <# #S #> TYPE SPACE ;
 : . ( n -- )  N>S TYPE SPACE ;
 : .S ( -- )  SP@ S0 - IF SP@ S0 2 - DO I @ U. -2 +LOOP THEN ;
-: ." ( "text" -- )  POSTPONE S" POSTPONE TYPE ; IMMEDIATE
 
 \ Errors as THROW codes, so the shell can show them on the ERR line
 : ABORT ( -- )  E-ABORT THROW ;

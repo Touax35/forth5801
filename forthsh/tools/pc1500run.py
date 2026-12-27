@@ -30,7 +30,7 @@ def main():
         sys.exit(__doc__)
     camel, ucsim, image, boot, keys = (Path(a) for a in sys.argv[1:])
     stub = [l.strip() for l in (camel / "camel58pxb.ihx").read_text().splitlines()
-            if l.startswith(":") and l[7:9] == "00" and int(l[3:7], 16) >= 0xD000]
+            if l.startswith(":") and l[7:9] == "00" and int(l[3:7], 16) >= 0xC000]
     lines = (list(records(0, image.read_bytes()))
              + list(records(0x8000, boot.read_bytes())) + stub + [":00000001FF"])
     with tempfile.TemporaryDirectory() as tmp:

@@ -41,12 +41,14 @@ storage is attached.
 
 ## What camel80d must provide
 
-forthsh uses only the kernel's `EMIT`, `KEY` and `KEY?` for I/O.
+forthsh uses only these kernel words for I/O:
 
-- **`EMIT`**: byte `0Dh` moves to column 0 of the display. Printable bytes
-  are written at the current column and advance it. Nothing wraps or
-  scrolls past column 25. `0Ah` may be ignored. Each refresh is one `0Dh`
-  followed by exactly 26 characters.
+- **Output** (`EMIT`, `TYPE`, `CR`, `PAGE`, `AT-XY`, `LCD-LINE`, `MORE`,
+  `ONBREAK`): the
+  one-line display of cam5801 on the PC-1500. Each refresh is `0 0 AT-XY`
+  followed by exactly 26 characters, which must not wait or scroll. Output
+  of a program waits for ENTER before a new line (see
+  [reference](../cam5801/doc/reference.md#pc-1500-keyboard-and-display)).
 - **`KEY`**: returns ASCII for normal keys, plus these bytes for special keys:
 
   | Key | Byte | Key | Byte |
@@ -62,6 +64,11 @@ forthsh uses only the kernel's `EMIT`, `KEY` and `KEY?` for I/O.
 - **`KEY?`**: returns true when a key is waiting. It is polled to blink the
   cursor. Set `0 BLINK-RATE !` for a steady cursor. Otherwise tune the
   value (polls per blink phase) to the CPU speed.
+
+- **`ACCEPT`**: the line editor of the RUN line. It must keep the display
+  until the first key, and follow the variables `EXITKEYS`, `ENDKEY` and
+  `RESULT`, as in cam5801
+  ([reference](../cam5801/doc/reference.md#pc-1500-build-only-camel58pasm)).
 
 To check the keyboard mapping, run `KEY-TEST`. It shows the byte value of
 each key you press. Esc ends it.
@@ -90,27 +97,41 @@ no `ERASE`.
 Step-by-step usage: [USER_GUIDE.md: RUN line](USER_GUIDE.md#run-line-type-run-see-the-stack).
 
 ```
-3    25>5 SQUARE .          typing: depth, top of stack, input tail
-0      25 ok>_              after Enter: program output, then ok
+3     7 25                  the stack, then the output of the last line
+0       >                   no output
+0       ]                   no output, inside a definition
+5 SQUARE ._                 typing: the line editor of the PC-1500
  -13 SQUAR ?                error: code, offending word, message
 ?SQUAR? near SQUARE         help
 ```
 
 - Columns 0–6 are the stack: the depth (`+` if 10 or more), then the top
   item right-justified in 6 characters (`######` if it doesn't fit).
-- Program output from `.`, `."`, `TYPE`, `EMIT`, `.S` and similar words is
-  captured and shown before `ok`. Inside a colon definition, the prompt
-  shows ` ]` instead of `ok`.
+- Program output shows on the whole display while the program runs. As with
+  `PRINT` in BASIC, each line stays until ENTER when more output follows.
+  `0 MORE !` turns the waiting off. ON stops the program (error -28), and
+  the stack is as it was before the line.
+- The last line of the output then shows from column 8, after the stack. If
+  it is longer than 18 characters, it has the whole display, and F5 shows
+  the stack instead.
+- The first key you type clears all this, and the line has the whole
+  display. The kernel `ACCEPT` reads it. On the PC-1500 that is the line
+  editor of the ROM, so the cursor, the keys, the limit of 80 characters
+  and the scrolling are those of the RUN mode of BASIC (see
+  [the PC-1500 line editor](../cam5801/doc/pc1500-editor.md)).
 
 | Key | Action |
 |---|---|
-| Enter | interpret the line |
-| Backspace | delete the last character |
-| Up | recall the previous line |
-| Down / Esc | clear the line (Esc on an empty line also clears the output) |
-| Tab | show the next stack item in the stack field. The prompt shows its index |
-| Ctrl-E | open the editor (at a LOAD error, or at a definition shown by HELP) |
-| H or ? | on the ERR line: help for the word that failed |
+| ENTER | interpret the line |
+| ◀ ▶ | move the cursor. As the first key: bring back the last line |
+| SHIFT ▶ (INS), SHIFT ◀ (DEL) | insert a space, delete the character at the cursor |
+| CL | clear the line |
+| Space, as the first key | go on with the output of the last line |
+| F5 | show the next stack item, with its index (`#1`) |
+| RCL | open the editor (at a LOAD error, or at a definition shown by HELP) |
+| H, as the first key | on the ERR line: help for the word that failed |
+
+RCL and F5 do not run what you have typed. ◀ or ▶ brings it back afterwards.
 
 Words for the RUN line:
 
@@ -169,10 +190,9 @@ on the failing line, with the cursor on the word that failed.
   code stay in the shell. But a kernel-internal abort, for example inside
   the kernel's own `INTERPRET` or `'`, returns to the kernel `QUIT` and
   clears the data stack. Type `FORTH-SHELL` straight away to resume;
-  blocks and the editor position are kept. Until you do, output from the
-  shadowed words may still be captured instead of shown.
-- `capture.fs` shadows `EMIT TYPE CR SPACE SPACES U. . .S ." ABORT ABORT" '
-  [']`. Code compiled before it loaded keeps using the kernel versions.
+  blocks and the editor position are kept.
+- `capture.fs` shadows `U. . .S ABORT ABORT" ' [']`. Code compiled before it
+  loaded keeps using the kernel versions.
 - In `HEX`, the word `E` hides the hexadecimal number E. Type `0E` instead.
 - Errors inside a definition leave it unfinished, and smudged. Redefine it.
 
@@ -199,7 +219,7 @@ The build is done once and kept:
    1.5 minutes). The sources are loaded in the usual order, with
    `src/pc1500.fs` right after `constants.fs`. It writes `forthsh.img`
    (kernel + dictionary, for 0000H) and `forthsh.boot` (the line
-   `0 MORE ! FORTH-SHELL`, for 8000H). It stops if a line of the source
+   `FORTH-SHELL`, for 8000H). It stops if a line of the source
    gives an error. `forthsh.log` holds the LCD of each line.
 3. Sail loads both files before the first instruction, so `CALL &0`
    starts the RUN line at once.
@@ -216,8 +236,6 @@ sources:
   legend gives that character. SHIFT and any other control key gives 100H
   plus its code (DEL and INS). The `K-*` constants use these codes (see
   the table in USER_GUIDE.md).
-- **Display.** cam5801's `EMIT` takes 0Dh as a pending new line, not as
-  "column 0", so `EMIT` sends 0Dh as `0 0 AT-XY`. The "more" pause is off.
 
 ## Testing on a PC
 

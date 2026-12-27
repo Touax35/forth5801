@@ -1,10 +1,11 @@
 \ One-line display: compose 26 characters in LN-BUF, paint with LINE26.
 \ Output goes only through the kernel EMIT and TYPE.
 
-13 CONSTANT LINE-HOME-CHAR      \ camel80d EMIT: 0Dh = column 0, no newline
+\ A full line of 26 characters from column 0 never waits for ENTER.
+: LINE-HOME ( -- )  0 0 AT-XY ;
 
 : LINE26 ( c-addr u -- )
-  LINE-HOME-CHAR EMIT
+  LINE-HOME
   DISPLAY-WIDTH MIN 0 MAX  DUP >R TYPE
   DISPLAY-WIDTH R> - SPACES ;
 
