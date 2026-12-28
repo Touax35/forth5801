@@ -2,3 +2,5 @@ __pycache__/
 *.pyc
 .DS_Store
 cam5801/tests/history.csv
+camel58-manual.pdf
+camel58-manual.tex.d/

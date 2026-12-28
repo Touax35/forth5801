@@ -22,6 +22,7 @@ You need the project toolchain (`sdaslh5801` and `sdld` in `sdcc-pc1500/sdcc/bin
 
 ```sh
 cd forth5801/cam5801
+make manual             # the PDF manual, camel58-manual.pdf (needs XeLaTeX)
 make                    # build camel58.ihx (batch) and camel58c.ihx (console)
 make console            # interactive Forth in your terminal; type BYE to leave
 make run IN=prog.fth    # run a Forth file and print the transcript
@@ -44,6 +45,7 @@ Words are upper case, and input lines are limited to 124 characters.
 
 | Document | Read it to… |
 |---|---|
+| [Manual](doc/manual/README.md) | Read everything as one book (`make manual`) |
 | [Tutorial](doc/tutorial.md) | Build, start, type your first words, run a file, run the tests, try the PC-1500 build on the simulator |
 | [How-to guides](doc/howto.md) | Run scripts, use the console, run Forth on a PC-1500, call PC-1500 ROM routines from Forth, add words in Forth or assembly, change the memory map, debug in ucsim, maintain the tests |
 | [Reference](doc/reference.md) | Files, make targets, images, registers, memory maps (ucsim and PC-1500), user variables, simif, PC-1500 ROM routines, key codes, `SYSCALL`, limits, changes from v1.2, tests, performance, **glossary of every word** |

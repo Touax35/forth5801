@@ -61,6 +61,10 @@ SAILEMU := $(TOP)/sail5801
 sail: pc1500
 	$(MAKE) -C $(SAILEMU) run CE155=1 LOAD=0x3800,$(abspath camel58pc.bin)
 
+# manual -- the PDF manual, from the pages of doc/
+manual:
+	@python3 tools/mkmanual.py camel58-manual.pdf
+
 # console -- interactive session in this terminal (leave with BYE)
 console: camel58c.ihx
 	@./tools/console.sh $(SIM) camel58c.ihx
@@ -84,6 +88,6 @@ nanotest:
 	@./tools/sailtest.py --nano
 
 clean:
-	rm -rf *.rel *.lst *.sym *.ihx *.bin *.map *.hlr *.rst tests/out
+	rm -rf camel58-manual.pdf camel58-manual.tex.d *.rel *.lst *.sym *.ihx *.bin *.map *.hlr *.rst tests/out
 
-.PHONY: all run console pc1500 pc1500x sail sailtest nanotest size test quick clean
+.PHONY: all manual run console pc1500 pc1500x sail sailtest nanotest size test quick clean
