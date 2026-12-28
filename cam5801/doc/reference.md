@@ -47,6 +47,9 @@ Facts about the LH5801 port of CamelForth/80 v1.2: files, commands, the machine 
 | `tools/history.py` | `diff` or `show`: reads `tests/history.csv`, the results of the test runs |
 | `tools/sailtest.py` | Runs `tests/sail/` on the real ROM in the Sail emulator, or on the Tang Nano 20K with `--nano` |
 | `tools/cmp_editor.py` | Compares `ACCEPT` with the line editor of BASIC on the real ROM in the Sail emulator |
+| `tools/mkmanual.py` | `OUTPUT.pdf`: builds the manual from the pages of `doc/` |
+| `tools/manexamples.py` | `SIM IMAGE words.md`: compares the examples of the word reference with real output |
+| `doc/manual/` | The chapters that only the manual has. See [its index](manual/README.md) |
 | `tests/` | `smoke.expected`, `sanity.fth`/`.expected`, `pc1500.fth`/`.expected`, `autoload.asm`/`.fth`/`.expected`, `pcstub.asm` (fake PC-1500 ROM), `gen_arith.py` → `arith.fth`, `prelude.fth`, `core_end.fth`, `cases/` (one regression case per file), `sail/` (cases for the real ROM), and the Hayes files `hayes/tester.fr`, `hayes/core.fr` |
 | `*.azm`, `readme.z80`, `gloss*.txt`, `copying` | The original Z80 distribution, unchanged. The license is GPL version 3 or later |
 
@@ -65,6 +68,7 @@ Facts about the LH5801 port of CamelForth/80 v1.2: files, commands, the machine 
 | `make test` | All of `quick`, then the `tests/sail/`, arith and core tests. Needs the Sail emulator |
 | `make sailtest` | The cases of `tests/sail/` on the real ROM in the Sail emulator |
 | `make nanotest` | The same cases on the Tang Nano 20K board |
+| `make manual` | Build `doc/manual/camel58-manual.pdf`. Needs XeLaTeX |
 | `make clean` | Remove build products and `tests/out/` |
 
 | Variable | Used by | Default | Meaning |
@@ -279,7 +283,7 @@ The input file is set with `set hw simif fin "path"`. `KEY` returns LF (0x0A) as
 | `0x5F00` | `S0` |
 | `0x5FFF` | Return stack top (`R0` = `EM` = 0x6000) |
 
-`RESET` saves the S that BASIC's `CALL` came with. It also saves the BASIC state that the line editor changes: the system stack 7800H–784FH, 7880H–789FH and the input buffer 7BB0H–7BFFH (192 bytes). Then it empties the input buffer, so that the first ◀ does not bring back the `CALL` line. `BYE` puts the BASIC state back, restores S and does `RTN`. In `camel58px`, when the BASIC program pointer (7865H) is below 4000H, in the RAM of Forth, `BYE` also gives BASIC an empty program at `BASPROG` = 40C5H, as `NEW` does, but with no RAM check. The kernel occupies the start of the BASIC program area, so a BASIC program stored there is overwritten.
+`RESET` saves the S that BASIC's `CALL` came with. It also saves the BASIC state that the line editor changes: the system stack 7800H–784FH, 7880H–789FH and the input buffer 7BB0H–7BFFH (192 bytes). Then it empties the input buffer, so that the first ◀ does not bring back the `CALL` line. `BYE` puts the BASIC state back, restores S and does `RTN`. In `camel58px`, when the BASIC program pointer (7865H) is below 4000H, in the RAM of Forth, `BYE` also gives BASIC an empty program, as `NEW` does, but with no RAM check. It is at `BASPROG` = 40C5H. When the dictionary reaches that page (`forthsh`), it is at xxC5H in the page above `HERE`. New definitions after that can overwrite the BASIC program. The kernel occupies the start of the BASIC program area, so a BASIC program stored there is overwritten.
 
 **Memory (Sail `--xram`, `camel58px`).** The extended RAM of the Sail emulator is a development option, not a real module: ME0 RAM at 0000H–3FFFH, 4800H–6FFFH and 8000H–BFFFH, with the internal 4000H–47FFH. The kernel is at 0000H (`CALL &0`), the dictionary follows it, and the TIB, user area and stacks are below `EM` = 7000H (TIB 6D80H, user area 6E00H). `AUTOLOAD` = 8000H: a length cell, then source text that `COLD` interprets.
 

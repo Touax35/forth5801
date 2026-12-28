@@ -197,6 +197,7 @@ PASS  case loops
 PASS  case stack
 PASS  case strings
 PASS  sail add
+PASS  sail bye
 PASS  sail emit
 PASS  sail sq
 PASS  sail typed

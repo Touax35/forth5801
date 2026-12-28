@@ -146,7 +146,7 @@ R@ ( -- x ) ( R: x -- x )
 
 Purpose: To keep an item on the return stack for a short time.
 
-Remarks: Use these words only inside a definition. Each >R needs an R> in the same definition, before EXIT.
+Remarks: Use these words only inside a definition. Each >R needs an R> in the same definition, before EXIT. Outside a definition, >R gives ERR-EMTY, R@ gives a number that has no meaning, and R> damages the system.
 
 Example:
 
@@ -577,7 +577,7 @@ Example:
 
 ## Control structures
 
-These words work only inside a definition. Outside a definition, they give ERR-COMP.
+These words work only inside a definition. Outside a definition, most of them give ERR-COMP. The exceptions are I, J, EXIT and UNLOOP. I and J leave a number that has no meaning. EXIT does nothing. UNLOOP damages the system: the simulator stops, and you must start Forth again.
 
 ### IF, ELSE and THEN
 
@@ -1247,4 +1247,6 @@ Format:
 BYE ( -- )
 ```
 
-Purpose: On the PC-1500, BYE goes back to BASIC. CALL &3800 enters Forth again, with your definitions.
+Purpose: On the PC-1500, BYE goes back to BASIC. CALL &3800 starts Forth again. Your definitions are lost.
+
+Remarks: The extended-RAM build starts with CALL &0. When the BASIC program area is in the memory of Forth, its BYE also gives BASIC an empty program.

@@ -138,7 +138,7 @@ The PC-1500 image needs a **CE-155 8 KB RAM module**, so that RAM runs from 3800
    - In PockEmul (`vendor/PockEmul`), load it into memory at 3800H.
    - On a real PC-1500, convert it to a tape image and use `CLOAD M`. `vendor/PockEmul/resources/pc1500/BIN2TAP.BAS` is a starting point.
 
-   The kernel overwrites the start of the BASIC program area. Save any BASIC program first.
+   The kernel overwrites the start of the BASIC program area. Save any BASIC program first. After you load the image, do not type `NEW0`: it clears the RAM that holds Forth.
 3. **Start it** from BASIC by typing `CALL &3800` and pressing ENTER. The LCD shows `CamelForth/5801 v1.2`.
 4. **Use it.**
    - Type a line and press ENTER. ENTER clears the LCD, then the output of the line shows, as the result of a statement in the RUN mode of BASIC. There is no `ok`. For example, `1 2 + .` gives `3`. A line without output, such as `: SQ DUP * ;`, shows the `>` prompt.
@@ -165,7 +165,7 @@ The emulator needs SDL3 and the ROM in `lhconf/rom/pc1500/PC-1500.ROM`.
 1. The LCD shows `NEW0?:CHECK`. Press **ON** (F12), then **DEL** (Delete). The BASIC prompt `>` appears. The cold start does not touch the kernel at 3800H.
 2. Type `CALL &3800` and press ENTER (type `&` on the host keyboard, or SHIFT then F6 on the PC-1500 keyboard). The LCD shows the banner.
    The emulator translates the host keyboard. A character that needs SHIFT on the PC-1500, such as `:` or `!`, is sent as two key presses, SHIFT and then the key. The Shift key of the host is not the PC-1500 SHIFT key. Tab is.
-3. Use Forth as on the real machine. `BYE` returns to BASIC, and `CALL &3800` enters again with the dictionary as you left it.
+3. Use Forth as on the real machine. `BYE` returns to BASIC. `CALL &3800` starts Forth again, and your definitions are lost.
 
 For a run without a window, use `--headless`, `--type`, `--max-cycles` and `--screen` of the emulator (see `sail5801/README.md`). Start the typed text with `\w\o\w\d\wNEW\n`, not `NEW0`: `NEW0` clears the RAM that holds the kernel. `tools/cmp_editor.py` is an example. It compares the line editor of Forth with the one of BASIC, key by key.
 
@@ -326,11 +326,11 @@ Every run of `tools/runtests.sh` appends one row per test to `tests/history.csv`
 
 ### Add a case for the real PC-1500 ROM
 
-`make sailtest` runs `tests/sail/NAME.keys` on the real ROM in the Sail emulator, without a window. The keys are typed after `NEW` and `CALL &3800`. The test compares the 26 characters of the LCD at the end with `NAME.expected`. Only the last line of output is on the LCD, so end a case with the line you want to check. Run `tools/sailtest.py --record NAME` to write `NAME.expected`, and read it. A case needs `# cycles N` (millions) on its first line, and enough `\w` at the end for the keys to finish. `make test` runs these cases too. `make quick` does not, because each case takes about a minute.
+`make sailtest` runs `tests/sail/NAME.keys` on the real ROM in the Sail emulator, without a window. The keys are typed after `NEW`, `CALL &3800` and `0 MORE !`. In a case with the line `# xram`, the emulator runs `camel58px.bin` at 0000H. The keys are then typed at the BASIC prompt, so the case must type `CALL &0` itself. The test compares the 26 characters of the LCD at the end with `NAME.expected`. Only the last line of output is on the LCD, so end a case with the line you want to check. Run `tools/sailtest.py --record NAME` to write `NAME.expected`, and read it. The line `# cycles N` sets the run length in millions of CPU cycles. The default is 150. A case also needs enough `\w` at the end for the keys to finish. `make test` runs these cases too. `make quick` does not, because each case takes a minute or more. The case `bye` takes several minutes.
 
 ### Run the PC-1500 cases on the Tang Nano 20K
 
-`make nanotest` (or `tools/sailtest.py --nano [--dir DIR] [case ...]`) types the same cases into the board through `kvm1500d.py` and compares the LCD with the same `.expected` files, which come from Sail. Start `nano.sh` or `kvm1500d.py` first. The board needs a bitstream with `camel58px.bin` in its extended RAM (see "Firmware bitstream with a program in the RAM" in `nano/README.md`). The test presses ALL RESET, so the BASIC program in the board is lost. It types `NEW` and `CALL &0`, and stops with a message when the board shows the BASIC prompt, which means it has no Forth. It runs the cases one after the other, in real time.
+`make nanotest` (or `tools/sailtest.py --nano [--dir DIR] [case ...]`) types the same cases into the board through `kvm1500d.py` and compares the LCD with the same `.expected` files, which come from Sail. Start `nano.sh` or `kvm1500d.py` first. The board needs a bitstream with `camel58px.bin` in its extended RAM (see "Firmware bitstream with a program in the RAM" in `nano/README.md`). The test presses ALL RESET, so the BASIC program in the board is lost. It then types `CALL &0`, and stops with a message when the board shows the BASIC prompt, which means it has no Forth. It does not type `NEW`: after power-up, `NEW` on the board writes on the first byte of Forth. It runs the cases one after the other, in real time.
 
 ## Use the converter again
 

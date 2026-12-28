@@ -6,14 +6,15 @@ Forth is a programming language and its operating environment in one program. Yo
 
 CamelForth/5801 is a Forth for the Sharp LH5801, the CPU of the Sharp PC-1500 pocket computer. It is a port of CamelForth/80 version 1.2, which Bradford J. Rodriguez wrote for the Z80 under CP/M. It follows the ANS Forth standard for its core words.
 
-There are two builds:
+There are three builds:
 
 | Build | Runs on | Terminal |
 |---|---|---|
 | Simulator | `ucsim_lh5801` on your computer | Your terminal |
 | PC-1500 | A PC-1500 with a CE-155 memory module, or an emulator | The keyboard and the line of 26 characters |
+| Extended RAM | A PC-1500 with RAM from 0000H: the Tang Nano 20K board of `nano`, or the Sail emulator with `--xram` | As the PC-1500 build |
 
-The PC-1500 build runs on the real PC-1500 ROM in the Sail emulator. It has not run on a real PC-1500 yet.
+The PC-1500 build runs on the real PC-1500 ROM in the Sail emulator. The extended-RAM build also runs on the Tang Nano 20K board. No build has run on a real PC-1500 yet.
 
 ## System requirements
 

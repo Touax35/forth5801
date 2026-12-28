@@ -10,7 +10,7 @@ make
 make console
 ```
 
-On a PC-1500, with the program loaded at 3800H, type `CALL &3800` in BASIC and push ENTER.
+On a PC-1500, with the program loaded at 3800H, type `CALL &3800` in BASIC and push ENTER. After you load the program, do not type `NEW0`: it clears the RAM that holds Forth.
 
 ## Type a line
 

@@ -1123,24 +1123,32 @@ ENTRYS:	.dw	0
 
 	.ifdef	BASPROG
 ; BASNEW -- if the BASIC program starts below 4000H,
-;   in the RAM of Forth, give BASIC an empty program
-;   at BASPROG, as NEW does, but with no RAM check.
+;   in the RAM of Forth, give BASIC an empty program,
+;   as NEW does, but with no RAM check.  It is at
+;   BASPROG, or, when the dictionary reaches that
+;   page, in the page above HERE (forthsh).
 ;   On a board whose system RAM starts at 0 the
 ;   pointer is 0000H, and NEW would write on the
 ;   kernel.  A program that is elsewhere stays.  (SJP)
 BASNEW:	LDA	(PRGST)
 	CPI	A,#0x40
 	BCS	9$		; C=1: at 4000H or above
+	LDA	(EM-0x200+8)	; HERE, high byte (DP)
+	INC	A
+	CPI	A,#>BASPROG
+	BCS	1$		; C=1: HERE is above BASPROG
 	LDI	A,#>BASPROG
-	STA	(PRGST)
+1$:	STA	(PRGST)
 	STA	(PRGEND)
 	STA	(PRGEDT)
+	STA	XH
 	LDI	A,#<BASPROG
+	STA	XL
 	STA	(PRGST+1)
 	STA	(PRGEND+1)
 	STA	(PRGEDT+1)
 	LDI	A,#0xFF		; end of the program
-	STA	(BASPROG)
+	STA	(X)
 9$:	RTN
 PRGST	=	0x7865		; BASIC program: start
 PRGEND	=	0x7867		;   end
