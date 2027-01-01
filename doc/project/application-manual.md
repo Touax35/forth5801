@@ -20,6 +20,6 @@ To compile ahead of time, compile on `camel58pxb` in the simulator and copy the 
 | User | Uses |
 |---|---|
 | `lhconf` | `cam5801/tools/ihx2bin.py` (Intel HEX to raw binary, gaps filled with FFH) |
-| `nano` | `camel58px.bin` in the extended RAM of the board, tested with `make nanotest` |
+| `nano1500` | `camel58px.bin` in the extended RAM of the board, tested with `make nanotest` |
 
 A change of `ihx2bin.py` or of the start address of `camel58px` must be checked in those repositories.

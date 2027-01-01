@@ -330,7 +330,7 @@ Every run of `tools/runtests.sh` appends one row per test to `tests/history.csv`
 
 ### Run the PC-1500 cases on the Tang Nano 20K
 
-`make nanotest` (or `tools/sailtest.py --nano [--dir DIR] [case ...]`) types the same cases into the board through `kvm1500d.py` and compares the LCD with the same `.expected` files, which come from Sail. Start `nano.sh` or `kvm1500d.py` first. The board needs a bitstream with `camel58px.bin` in its extended RAM (see "Firmware bitstream with a program in the RAM" in `nano/README.md`). The test presses ALL RESET, so the BASIC program in the board is lost. It then types `CALL &0`, and stops with a message when the board shows the BASIC prompt, which means it has no Forth. It does not type `NEW`: after power-up, `NEW` on the board writes on the first byte of Forth. It runs the cases one after the other, in real time.
+`make nanotest` (or `tools/sailtest.py --nano [--dir DIR] [case ...]`) types the same cases into the board through `kvm1500d.py` and compares the LCD with the same `.expected` files, which come from Sail. Start `nano.sh` or `kvm1500d.py` first. The board needs a bitstream with `camel58px.bin` in its extended RAM (see "Firmware bitstream with a program in the RAM" in `nano1500/README.md`). The test presses ALL RESET, so the BASIC program in the board is lost. It then types `CALL &0`, and stops with a message when the board shows the BASIC prompt, which means it has no Forth. It does not type `NEW`: after power-up, `NEW` on the board writes on the first byte of Forth. It runs the cases one after the other, in real time.
 
 ## Use the converter again
 

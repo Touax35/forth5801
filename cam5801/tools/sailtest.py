@@ -20,9 +20,9 @@ Usage: tools/sailtest.py [-v] [--record] [--nano [--dir D]] [case ...]
   --record  write NAME.expected from the screen (read it before you commit)
   --nano    run the same cases on the Tang Nano 20K board instead of Sail,
             through kvm1500d.py (nano.sh or kvm1500d.py must run, control.sock
-            in --dir, default ../../nano/build/run).  The expected files are
+            in --dir, default ../../nano1500/build/run).  The expected files are
             those of Sail.  The board needs a bitstream with camel58px.bin in
-            its extended RAM (nano/README.md, "Firmware bitstream with a
+            its extended RAM (nano1500/README.md, "Firmware bitstream with a
             program in the RAM").  Each case presses ALL RESET, so the BASIC
             program in the board is lost.  A case takes about 20 s.
 Output: one "PASS target name" or "FAIL target name" line each.
@@ -84,7 +84,7 @@ def screen(keys, cycles, xram):
 
 # ---- the Tang Nano 20K board, through the control socket of kvm1500d.py ----
 
-NANO_DIR = os.path.join(os.path.dirname(HERE), '..', '..', 'nano', 'build', 'run')
+NANO_DIR = os.path.join(os.path.dirname(HERE), '..', '..', 'nano1500', 'build', 'run')
 # No NEW: the system RAM of the board is 0 after power-up, so NEW would write
 # its end mark (FFH) to 0000H, on Forth.
 NANO_START = r'\o\d\w' + r'CALL &0\n\w\w\w\w'
@@ -98,7 +98,7 @@ ESC = {'o': 'ON', 'd': ['SHIFT', 'LEFT'], 'i': ['SHIFT', 'RIGHT'], 'l': 'LEFT',
 class Nano:
     def __init__(self, dirname):
         import socket
-        host = os.path.abspath(os.path.join(os.path.dirname(HERE), '..', '..', 'nano', 'host'))
+        host = os.path.abspath(os.path.join(os.path.dirname(HERE), '..', '..', 'nano1500', 'host'))
         sys.path.insert(0, host)
         import kvm1500proto as P
         import pc1500keys as K
